@@ -46,7 +46,23 @@ BlazorRedisSnapshots/
 
 JSON envelope は `{ componentName, schemaVersion, state, id, name, savedAt, expiresAt }` の形とします。`state` は画面ごとに異なる DTO で、プロパティ集合も異なります。既知の画面名と DTO / コンポーネント Type の対応を、小さなコード内レジストリで固定します。Redis の任意の CLR 型名・assembly 名を `Type.GetType` へ渡すことはしません。
 
-共通ホストは現在の編集モデルを parameter として子へ渡し、保存時に明示的に DTO 化します。復元時は検証済み DTO から新しい編集モデルと Parameters を作成し、`@key` も変えて子インスタンスを確実に置換します。
+共通ホストが保持する画面 DTO を source of truth とし、型付き Parameter で子へ渡します。子は Parameter を直接変更せず、新しい DTO を型付き `EventCallback` で親へ返します。親は現在の DTO と DynamicComponent の Parameters を同時に置き換えるため、capture は常に最新値を読みます。復元時は検証済み DTO から新しい Parameters を作成し、`@key` も変えて子インスタンスを確実に置換します。
+
+### 親子コンポーネントの分割
+
+```text
+Home（現在の EditorSession と画面 DTO を所有）
+  └ DynamicComponent
+      ├ WorkpadForm
+      │   ├ WorkpadDetails（タイトル・メモ・優先度・期限）
+      │   └ ChecklistEditor（行の追加・削除・編集・完了）
+      │      → 親 WorkpadForm で完了件数を再計算
+      └ NoteCardForm
+          ├ NoteContentEditor（見出し・本文）
+          └ NoteSettingsEditor（色・ピン留め）
+```
+
+`coordinate-components` と `author-component` skill を参照し、同じ Interactive Server render tree の通常の親子連携だけを使います。状態は下向き、通知は上向きです。子の初期化だけに状態をコピーする実装、共有 mutable Singleton、不要な CascadingValue、再描画のためのページ reload は使いません。コンポーネント tree の実体は Redis に保存せず、画面識別子と親 DTO から、DynamicComponent と通常の子 render によって tree を再構成します。
 
 復元時は JSON、既知の画面名、スキーマ版、画面名と固有 DTO 構造の対応、ID と Redis キーの一致、必須値、長さ、行数、行 ID の重複を検証します。未知の画面名・別画面の state・不明な版はエラーです。検証が全て成功するまで編集中モデルを置き換えません。
 
@@ -75,10 +91,12 @@ AppHost で Redis と Web を同時に管理します。`WithReference(cache)` �
 
 `aspire agent init` を project scope で実行済みです。Aspire 17 CLI は `.github/copilot/settings.json` に公式 plugin の参照を登録する方式です。加えて、ユーザー要望に合わせ公式 `microsoft/aspire-skills` の固定版を `.agents/skills` に配置し、AppHost の authoring と lifecycle の手順を参照します。ローカルコピーは CLI 生成物ではなく固定した公式ソースのコピーであることを README に明記します。
 
-## 検証・公開と現時点の進捗
+## 検証と公開
 
-追加仕様反映時点では、従来の単一画面版のソリューション、編集・復元画面、DTO、Redis 保存処理を実装済みです。単一画面版のビルド、DTO テスト 6 件、実 Redis テスト 1 件、ブラウザーでの複数保存・全フィールド復元・削除後の復元拒否は成功しています。正確な AppHost の起動と Redis / Web の Healthy を確認し、`wslc list` に表示されるコンテナー ID と Aspire の Redis ID も一致しています。
+`DynamicComponent` と 2 種類の画面、名前付き envelope、allowlist を実装しています。ソリューションのビルドと、DTO・レジストリ・不正 JSON・未知の型名・schema 不一致・別画面 state の拒否を含む単体テスト 8 件、実 Redis テスト 1 件の計 9 件が成功しました。実 Redis テストでは、異なる 2 種類の往復、一覧、削除、本文 TTL の実失効と古い索引の掃除、不正 JSON、最大 50 件、失効日時の再確認を検証しています。
 
-これから `DynamicComponent` と 2 種類の画面、名前付き envelope、allowlist を実装します。レジストリ・DTO・不正データのテスト、実 Redis の往復・期限切れ・最大件数テスト、2 種類それぞれの「保存→変更→復元」と一覧から種類を交互に選ぶブラウザー E2E を実施します。README を整え、意味のある区切りでコミットし、`runceel` の新規 public repository の `main` へ公開します。まだ repository の作成・push は行っていません。追加仕様の完成や全検証完了を現時点では表明しません。
+正確な AppHost の `start` / `wait` / `describe` で Redis と Web の Healthy を確認しています。`ASPIRE_CONTAINER_RUNTIME=wslc` と、`wslc list` に表示されるコンテナー ID と Aspire の Redis ID の一致も確認しました。ブラウザーでは両種類それぞれの子コンポーネントの全フィールドと行の「保存→変更→復元」、親の完了件数の更新、一覧から異種画面を 4 回交互に選ぶ復元、新規空状態への置換、削除済みキャッシュの復元拒否、初期 HTTP HTML に編集画面・画面タイトルが prerender されないことを確認しています。自身が起動した Redis だけを計画的に停止する接続障害テストでは、エラー表示と保存成功を誤表示しないことも確認しました。
+
+README の起動停止・操作・制約を実装に合わせ、意味のある区切りでコミットし、承認された `runceel` の新規 public repository の `main` へ公開する方針です。公開対象はソースコードで、ローカル接続文字列、証明書、ログ、キャッシュは含めません。
 
 認証・利用者別分離・永続バックアップ・本番運用の可用性設計は非目的です。単一ユーザーのローカルデモ専用であり、公開サンプルコードをそのままインターネットに公開する構成ではありません。
