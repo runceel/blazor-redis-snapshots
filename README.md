@@ -2,7 +2,7 @@
 
 .NET 10 / Blazor Interactive Server の **`DynamicComponent` 名 + 画面固有 DTO の明示的な保存・復元**を試す、小さな公開サンプルです。
 
-作業リストとメモカードは、フィールドも DTO も異なる 2 種類のコンポーネントです。共通ホストで種類を選んで編集し、名前を付けて Redis に保存します。専用の復元画面でスナップショットを選ぶと、対応するコンポーネントと保存時の値が再構成されます。
+作業リスト、メモカード、検索→詳細のカタログは、構造も DTO も異なる 3 種類のコンポーネントです。共通ホストで種類を選んで操作し、名前を付けて Redis に保存します。専用の復元画面でスナップショットを選ぶと、対応するコンポーネントと保存時の値・表示段階が再構成されます。
 
 > **単一ユーザーのローカルデモ専用です。** コードを公開するサンプルであり、そのまま公開ホスティングするアプリではありません。認証・利用者別分離・永続バックアップはありません。個人情報や秘密情報を入力しないでください。
 
@@ -53,16 +53,21 @@ Aspire が既に WSLC を使うよう構成されている環境をそのまま�
 
 動作確認では `ASPIRE_CONTAINER_RUNTIME=wslc`、Aspire の Redis コンテナー ID と `wslc list` に表示される ID の一致、および Redis/Web の Healthy を確認しました。WSLC の可用性・バージョン・ネットワーク要件は利用環境に依存します。
 
+CLI の停止完了表示より後にコンテナーの削除が完了する場合があります。終了確認では `aspire ps` に加え、その AppHost が所有していたコンテナー ID の状態を確認してください。削除待ちを理由に他のコンテナーや daemon を停止しないでください。
+
 ## 操作
 
 1. **Editor type** で **Workpad checklist** を選び、タイトル・メモ・優先度・期限・チェックリストを編集します。
 2. **Snapshot name** を入力して **Save snapshot**。別の状態へ変更し、別名で保存することもできます。同じ保存名でも別 ID のスナップショットです。
 3. **Note card** に切り替え、見出し・本文・色・ピン留めを編集し、名前を付けて保存します。種類の切替は未保存の編集内容を破棄します。
-4. **Restore snapshots** を開きます。Redis 内の保存名・画面種類・保存日時・期限が表示されます。
-5. **Restore** を押すと、選択した種類の `DynamicComponent` と状態が編集画面に戻ります。異なる種類を交互に選んで動きを確認できます。
-6. **New blank editor** は現在の種類の空の画面を作り直します。**Delete** は保存済みスナップショットを削除します。
+4. **Catalog search & detail** ではキーワードとカテゴリを入力し、**Search catalog** で固定の架空ガイドを検索します。**View details** で詳細、**Back to search results** で一覧へ戻ります。検索画面・詳細画面のどちらでも保存できます。
+5. **Restore snapshots** を開きます。Redis 内の保存名・画面種類・保存日時・期限が表示されます。
+6. **Restore** を押すと、選択した種類の `DynamicComponent` と状態が戻ります。異なる種類を交互に選んで動きを確認できます。
+7. **New blank editor** は現在の種類の空の画面を作り直します。**Delete** は保存済みスナップショットを削除します。
 
 画面を離れたときの未保存の状態は保持しません。復元はキャッシュを消費せず、期限内なら繰り返せます。編集しても保存済み JSON は変更されません。
+
+カタログでは、検索実行後に入力だけを変えても表示中の結果は変わりません。「編集中の条件」と「実行した条件」を別々に保存するため、その状態も復元できます。未検索と結果 0 件は別表示です。詳細から戻ると両方の条件・結果・最後に選んだ項目が保持されます。外部 API や DB は使いません。
 
 ## 仕組み
 
@@ -97,7 +102,18 @@ DynamicComponent に型付き画面 DTO と EventCallback を Parameters で渡�
 }
 ```
 
-`EditorRegistry` の allowlist は `workpad` → `WorkpadForm` / `WorkpadDto` と `note-card` → `NoteCardForm` / `NoteCardDto` のみです。任意の CLR 型名・assembly 名を保存して `Type.GetType` でロードする方式ではありません。必須項目の欠落・未知プロパティ・未知の画面名・schema 不一致・別画面の state・不正 JSON を拒否します。
+`EditorRegistry` の allowlist は `workpad` → `WorkpadForm` / `WorkpadDto`、`note-card` → `NoteCardForm` / `NoteCardDto`、`catalog-browser` → `CatalogBrowserForm` / `CatalogBrowserDto` だけです。任意の CLR 型名・assembly 名を保存して `Type.GetType` でロードする方式ではありません。必須項目の欠落・未知プロパティ・未知の画面名・schema 不一致・別画面の state・不正 JSON を拒否します。
+
+カタログの `state` は次のようになります。`draft` は編集中の条件、`applied` は最後に実行した条件（未検索なら `null`）、`stage` は `search` / `detail`、`selectedItemId` は選択した固定項目の ID です。結果一覧や詳細オブジェクトそのものは保存せず、`Catalog\CatalogData.cs` の固定データと条件からタイトル順に再計算します。不明なカテゴリ・表示段階・項目 ID、保存条件の結果に含まれない選択、選択のない詳細は明示エラーで拒否します。
+
+```json
+{
+  "draft": { "keyword": "journal", "category": "Reading" },
+  "applied": { "keyword": "reading", "category": "Reading" },
+  "stage": "detail",
+  "selectedItemId": "reading-journal"
+}
+```
 
 ### 分割された画面と状態の所有
 
@@ -107,6 +123,7 @@ DynamicComponent に型付き画面 DTO と EventCallback を Parameters で渡�
 |---|---|
 | `WorkpadForm` | `WorkpadDetails`（基本情報）と `ChecklistEditor`（行一覧・追加削除・編集）。親で完了件数も表示 |
 | `NoteCardForm` | `NoteContentEditor`（見出し・本文）と `NoteSettingsEditor`（色・ピン留め） |
+| `CatalogBrowserForm` | `CatalogSearchPanel`（条件・検索結果）と `CatalogDetailPanel`（選択項目の詳細）。親 DTO の表示段階で切替 |
 
 共通ホストが所有する画面 DTO が唯一の source of truth です。型付き `[Parameter]` で値を渡し、子は record の `with` や新しい行リストを作り、`EventCallback<T>` で更新を親へ返します。親が保持する現在値と Parameters を同時に更新するので、子で編集した直後の capture も古い状態を参照しません。復元時は DTO の差し替えと `@key` により全ての子へ値が反映されます。子の初期化時だけに値をコピーする処理はありません。
 
@@ -147,9 +164,9 @@ dotnet test .\BlazorRedisSnapshots.Tests\BlazorRedisSnapshots.Tests.csproj --fil
 Remove-Item Env:SNAPSHOT_TEST_REDIS
 ```
 
-テストは論理 DB **15** を使用し、自身が作成したスナップショットを後処理で削除します。UI はデフォルトの DB を使います。DB 15 はこのテスト専用の空の DB とし、本番・共有 Redis に対して実行しないでください。同じ Redis を使うテストの同時実行も避けてください。接続文字列がない場合、このテストは「未実施（Inconclusive）」です。2 種類の DTO の実往復、一覧、削除、本文 TTL の実失効と古い索引の掃除、不正 JSON 拒否、最大件数、失効日時の再確認を検証します。
+テストは論理 DB **15** を使用し、自身が作成したスナップショットを後処理で削除します。UI はデフォルトの DB を使います。DB 15 はこのテスト専用の空の DB とし、本番・共有 Redis に対して実行しないでください。同じ Redis を使うテストの同時実行も避けてください。接続文字列がない場合、このテストは「未実施（Inconclusive）」です。3 種類の DTO（カタログは検索と詳細の両段階）の実往復、一覧、削除、本文 TTL の実失効と古い索引の掃除、不正 JSON 拒否、最大件数、失効日時の再確認を検証します。
 
-ブラウザーの確認手順は上の「操作」のとおりです。初回 HTTP HTML に編集内容が含まれず、接続後に対話操作できることも確認対象です。
+ブラウザーの確認手順は上の「操作」のとおりです。検索を保存→別条件で実行→復元、詳細を保存→別項目・別条件へ移動→復元→一覧へ戻る、他の 2 種との交互復元を確認します。初回 HTTP HTML に編集内容が含まれず、接続後に対話操作できることも確認対象です。
 
 ## Aspire の project-local skill
 
