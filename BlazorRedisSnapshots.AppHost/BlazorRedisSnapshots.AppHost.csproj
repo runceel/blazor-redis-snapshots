@@ -1,0 +1,17 @@
+<Project Sdk="Aspire.AppHost.Sdk/17.0.1">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AspireUseCliBundle>true</AspireUseCliBundle>
+    <UserSecretsId>86e32044-b42b-45a6-96a1-13fd1c1fba78</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.Redis" Version="17.0.1" />
+    <ProjectReference Include="..\BlazorRedisSnapshots.Web\BlazorRedisSnapshots.Web.csproj" />
+  </ItemGroup>
+
+</Project>

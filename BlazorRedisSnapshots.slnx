@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="BlazorRedisSnapshots.AppHost/BlazorRedisSnapshots.AppHost.csproj" />
+  <Project Path="BlazorRedisSnapshots.ServiceDefaults/BlazorRedisSnapshots.ServiceDefaults.csproj" />
+  <Project Path="BlazorRedisSnapshots.Web/BlazorRedisSnapshots.Web.csproj" />
+</Solution>

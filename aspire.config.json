@@ -1,0 +1,8 @@
+{
+  "appHost": {
+    "path": "BlazorRedisSnapshots.AppHost/BlazorRedisSnapshots.AppHost.csproj"
+  },
+  "configSource": {
+    "optOut": true
+  }
+}

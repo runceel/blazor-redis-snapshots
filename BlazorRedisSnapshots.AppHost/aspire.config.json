@@ -1,0 +1,5 @@
+{
+  "appHost": {
+    "path": "BlazorRedisSnapshots.AppHost.csproj"
+  }
+}
