@@ -1,7 +1,158 @@
-﻿@page "/"
+@page "/"
+@using BlazorRedisSnapshots.Web.Snapshots
+@inject RedisSnapshotStore Store
+@inject NavigationManager Navigation
+@inject ILogger<Home> Logger
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Workpad editor</PageTitle>
 
-<h1>Hello, world!</h1>
+<p class="eyebrow">01 / EDIT &amp; SAVE</p>
+<h1>A small workspace.<br />A moment you can return to.</h1>
+<p class="intro">Edit your notes and checklist. Save a named snapshot to Redis, then restore it from the separate snapshot library.</p>
 
-Welcome to your new app.
+@if (_loading)
+{
+    <p role="status">Reading snapshot from Redis...</p>
+}
+else
+{
+    @if (_error is not null)
+    {
+        <div class="notice error" role="alert">@_error</div>
+    }
+    @if (_status is not null)
+    {
+        <div class="notice" role="status">@_status</div>
+    }
+    <div class="workspace">
+        <section class="panel">
+            <div class="panel-heading">
+                <h2>Workpad</h2>
+                <button class="secondary" @onclick="NewWorkpad" disabled="@_busy">New blank workpad</button>
+            </div>
+            <label for="title">Title</label>
+            <input id="title" maxlength="120" @bind="_editor.Title" @bind:event="oninput" disabled="@_busy" placeholder="A plan for the day" />
+            <div class="field-grid">
+                <div>
+                    <label for="priority">Priority</label>
+                    <select id="priority" @bind="_editor.Priority" disabled="@_busy">
+                        <option>Low</option><option>Normal</option><option>High</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="due">Due date</label>
+                    <input id="due" type="date" @bind="_editor.DueDate" disabled="@_busy" />
+                </div>
+            </div>
+            <label for="notes">Notes</label>
+            <textarea id="notes" rows="5" maxlength="4000" @bind="_editor.Notes" @bind:event="oninput" disabled="@_busy" placeholder="Ideas worth keeping..."></textarea>
+            <div class="panel-heading checklist-heading">
+                <h2>Checklist <span class="count">@_editor.Items.Count / 20</span></h2>
+                <button class="secondary" @onclick="AddItem" disabled="@(_busy || _editor.Items.Count >= 20)">Add item</button>
+            </div>
+            @if (_editor.Items.Count == 0)
+            {
+                <p class="muted">No items yet. Add a row to start your checklist.</p>
+            }
+            @foreach (var item in _editor.Items)
+            {
+                <div class="checklist-row" @key="item.Id">
+                    <input type="checkbox" aria-label="Mark item complete" @bind="item.IsDone" disabled="@_busy" />
+                    <input aria-label="Item text" maxlength="200" @bind="item.Text" @bind:event="oninput" disabled="@_busy" />
+                    <button class="secondary" aria-label="Remove item" @onclick="() => _editor.Items.Remove(item)" disabled="@_busy">Remove</button>
+                </div>
+            }
+        </section>
+        <aside class="panel save-panel">
+            <p class="eyebrow">CAPTURE THIS MOMENT</p>
+            <h2>Save a snapshot</h2>
+            <p>Only a plain DTO is serialized as JSON. Your live component and circuit are never stored.</p>
+            <label for="snapshot-name">Snapshot name</label>
+            <input id="snapshot-name" maxlength="80" @bind="_snapshotName" @bind:event="oninput" disabled="@_busy" placeholder="Before the next change" />
+            <button class="primary" @onclick="Save" disabled="@(_busy || string.IsNullOrWhiteSpace(_snapshotName))">@(_busy ? "Saving..." : "Save snapshot")</button>
+            <a class="text-link" href="/restore">Open snapshot library →</a>
+            <div class="retention">Redis cache, not permanent storage.<br /><strong>Expires after 30 minutes.</strong><br />Up to 50 snapshots; oldest removed first.</div>
+        </aside>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "snapshot")]
+    public string? SnapshotId { get; set; }
+
+    private WorkpadEditor _editor = new();
+    private string _snapshotName = "";
+    private string? _error;
+    private string? _status = "New blank workpad. Nothing has been restored.";
+    private bool _busy;
+    private bool _loading;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _error = null;
+        if (SnapshotId is null)
+            return;
+
+        _loading = true;
+        _status = null;
+        try
+        {
+            if (!Guid.TryParseExact(SnapshotId, "N", out var id))
+            {
+                _error = "Invalid snapshot link. Nothing was restored.";
+                return;
+            }
+            var snapshot = await Store.RestoreAsync(id);
+            if (snapshot is null)
+            {
+                _error = "This snapshot has expired or was deleted. Nothing was restored.";
+                return;
+            }
+            // Replace the editor only after the entire DTO has been read and validated.
+            _editor = WorkpadEditor.FromDto(snapshot.State);
+            _snapshotName = snapshot.Name;
+            _status = $"Restored \"{snapshot.Name}\" saved at {snapshot.SavedAt.ToLocalTime():g}.";
+        }
+        catch (Exception ex) when (SnapshotErrors.IsExpected(ex))
+        {
+            Logger.LogWarning(ex, "Snapshot restore failed for {SnapshotId}", SnapshotId);
+            _error = SnapshotErrors.Message(ex);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void NewWorkpad()
+    {
+        _editor = new();
+        _snapshotName = "";
+        _error = null;
+        _status = "New blank workpad. Nothing has been restored.";
+        Navigation.NavigateTo("/", replace: true);
+    }
+
+    private void AddItem() => _editor.Items.Add(new());
+
+    private async Task Save()
+    {
+        _busy = true;
+        _error = null;
+        _status = null;
+        try
+        {
+            var snapshot = await Store.SaveAsync(_snapshotName, _editor.ToDto());
+            _status = $"Saved \"{snapshot.Name}\" to Redis. Expires at {snapshot.ExpiresAt.ToLocalTime():t}.";
+        }
+        catch (Exception ex) when (SnapshotErrors.IsExpected(ex))
+        {
+            Logger.LogWarning(ex, "Snapshot save failed");
+            _error = SnapshotErrors.Message(ex);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

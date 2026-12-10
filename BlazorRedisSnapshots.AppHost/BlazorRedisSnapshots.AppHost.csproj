@@ -1,4 +1,4 @@
-<Project Sdk="Aspire.AppHost.Sdk/17.0.1">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -10,8 +10,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.1" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.1" />
     <PackageReference Include="Aspire.Hosting.Redis" Version="17.0.1" />
-    <ProjectReference Include="..\BlazorRedisSnapshots.Web\BlazorRedisSnapshots.Web.csproj" />
   </ItemGroup>
 
 </Project>

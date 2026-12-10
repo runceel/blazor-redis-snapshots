@@ -480,3 +480,15 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Local Aspire state, browser artifacts and secret material
+.aspire/
+.playwright-mcp/
+TestResults/
+*.pfx
+*.pem
+*.key
+*.log
+.env
+.env.*
+appsettings.Local.json

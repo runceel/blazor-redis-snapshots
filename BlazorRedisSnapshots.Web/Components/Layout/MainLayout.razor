@@ -1,6 +1,16 @@
 ﻿@inherits LayoutComponentBase
 
-@Body
+<div class="shell">
+    <header>
+        <a class="brand" href="/">Workpad <span>Redis snapshots</span></a>
+        <nav aria-label="Main navigation">
+            <NavLink href="/" Match="NavLinkMatch.All">Editor</NavLink>
+            <NavLink href="/restore">Restore snapshots</NavLink>
+        </nav>
+    </header>
+    <main>@Body</main>
+    <footer>Single-user local demo · .NET 10 · Interactive Server · prerender disabled</footer>
+</div>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
