@@ -1,5 +1,6 @@
 using System.Text.Json;
 using BlazorRedisSnapshots.Web.Components.Editors;
+using Microsoft.AspNetCore.Components;
 
 namespace BlazorRedisSnapshots.Web.Snapshots;
 
@@ -21,20 +22,20 @@ public static class EditorRegistry
         Definitions.FirstOrDefault(definition => definition.Name == name)
         ?? throw new SnapshotDataException("The snapshot names an unknown component.");
 
-    public static EditorSession Create(string name) => name switch
+    public static EditorSession Create(string name, object receiver) => name switch
     {
-        "workpad" => WorkpadSession(new()),
-        "note-card" => NoteCardSession(new()),
+        "workpad" => WorkpadSession(new("", "", "Normal", null, []), receiver),
+        "note-card" => NoteCardSession(new("", "", "Sand", false), receiver),
         _ => throw new SnapshotDataException("The selected component is not allowed.")
     };
 
-    public static EditorSession Restore(SnapshotDto snapshot)
+    public static EditorSession Restore(SnapshotDto snapshot, object receiver)
     {
         SnapshotJson.Validate(snapshot);
         return snapshot.ComponentName switch
         {
-            "workpad" => WorkpadSession(WorkpadEditor.FromDto(SnapshotJson.ReadState<WorkpadDto>(snapshot.State))),
-            "note-card" => NoteCardSession(NoteCardEditor.FromDto(SnapshotJson.ReadState<NoteCardDto>(snapshot.State))),
+            "workpad" => WorkpadSession(SnapshotJson.ReadState<WorkpadDto>(snapshot.State), receiver),
+            "note-card" => NoteCardSession(SnapshotJson.ReadState<NoteCardDto>(snapshot.State), receiver),
             _ => throw new SnapshotDataException("The saved component is not allowed.")
         };
     }
@@ -65,13 +66,29 @@ public static class EditorRegistry
         }
     }
 
-    private static EditorSession WorkpadSession(WorkpadEditor model) => new(
-        "workpad", typeof(WorkpadForm),
-        new Dictionary<string, object> { [nameof(WorkpadForm.Model)] = model },
-        () => SnapshotJson.Capture(model.ToDto()));
+    private static EditorSession WorkpadSession(WorkpadDto initial, object receiver)
+    {
+        var state = initial;
+        var parameters = new Dictionary<string, object> { [nameof(WorkpadForm.State)] = state };
+        parameters[nameof(WorkpadForm.StateChanged)] = EventCallback.Factory.Create<WorkpadDto>(
+            receiver, value =>
+            {
+                state = value;
+                parameters[nameof(WorkpadForm.State)] = state;
+            });
+        return new("workpad", typeof(WorkpadForm), parameters, () => SnapshotJson.Capture(state));
+    }
 
-    private static EditorSession NoteCardSession(NoteCardEditor model) => new(
-        "note-card", typeof(NoteCardForm),
-        new Dictionary<string, object> { [nameof(NoteCardForm.Model)] = model },
-        () => SnapshotJson.Capture(model.ToDto()));
+    private static EditorSession NoteCardSession(NoteCardDto initial, object receiver)
+    {
+        var state = initial;
+        var parameters = new Dictionary<string, object> { [nameof(NoteCardForm.State)] = state };
+        parameters[nameof(NoteCardForm.StateChanged)] = EventCallback.Factory.Create<NoteCardDto>(
+            receiver, value =>
+            {
+                state = value;
+                parameters[nameof(NoteCardForm.State)] = state;
+            });
+        return new("note-card", typeof(NoteCardForm), parameters, () => SnapshotJson.Capture(state));
+    }
 }

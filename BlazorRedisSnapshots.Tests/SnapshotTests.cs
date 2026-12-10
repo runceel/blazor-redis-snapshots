@@ -1,5 +1,6 @@
 using BlazorRedisSnapshots.Web.Components.Editors;
 using BlazorRedisSnapshots.Web.Snapshots;
+using Microsoft.AspNetCore.Components;
 
 namespace BlazorRedisSnapshots.Tests;
 
@@ -7,22 +8,18 @@ namespace BlazorRedisSnapshots.Tests;
 public sealed class SnapshotTests
 {
     [TestMethod]
-    public void WorkpadRoundTrip_RebuildsEveryValueAndCreatesIndependentDynamicParameters()
+    public async Task WorkpadRoundTrip_RebuildsAllValuesAndCapturesLatestChildCallback()
     {
-        var editor = new WorkpadEditor
-        {
-            Title = "A quiet afternoon", Notes = "Line one\nLine two", Priority = "High",
-            DueDate = new DateOnly(2026, 12, 20),
-            Items = [new() { Text = "Read", IsDone = true }, new() { Text = "Write" }]
-        };
-        var snapshot = Envelope("workpad", SnapshotJson.Capture(editor.ToDto()));
+        var editor = new WorkpadDto("A quiet afternoon", "Line one\nLine two", "High",
+            new DateOnly(2026, 12, 20),
+            [new(Guid.NewGuid(), "Read", true), new(Guid.NewGuid(), "Write", false)]);
+        var snapshot = Envelope("workpad", SnapshotJson.Capture(editor));
         var json = SnapshotJson.Serialize(snapshot);
-        editor.Title = "Changed";
-        editor.Items[0].Text = "Changed";
+        editor.Items[0] = editor.Items[0] with { Text = "Changed" };
         editor.Items.RemoveAt(1);
 
-        var session = EditorRegistry.Restore(SnapshotJson.Deserialize(json, snapshot.Id));
-        var restored = Assert.IsInstanceOfType<WorkpadEditor>(session.Parameters[nameof(WorkpadForm.Model)]);
+        var session = EditorRegistry.Restore(SnapshotJson.Deserialize(json, snapshot.Id), new object());
+        var restored = Assert.IsInstanceOfType<WorkpadDto>(session.Parameters[nameof(WorkpadForm.State)]);
         Assert.AreEqual(typeof(WorkpadForm), session.ComponentType);
         Assert.AreEqual("workpad", session.ComponentName);
         Assert.AreEqual("A quiet afternoon", restored.Title);
@@ -35,23 +32,41 @@ public sealed class SnapshotTests
         Assert.AreEqual("Write", restored.Items[1].Text);
         Assert.IsFalse(restored.Items[1].IsDone);
         Assert.AreNotSame(editor.Items[0], restored.Items[0]);
+
+        var callback = Assert.IsInstanceOfType<EventCallback<WorkpadDto>>(session.Parameters[nameof(WorkpadForm.StateChanged)]);
+        await callback.InvokeAsync(restored with
+        {
+            Notes = "A child's latest edit",
+            Items = [restored.Items[0] with { Text = "Updated child row", IsDone = false }]
+        });
+        var captured = SnapshotJson.ReadState<WorkpadDto>(session.CaptureState());
+        Assert.AreEqual("A child's latest edit", captured.Notes);
+        Assert.HasCount(1, captured.Items);
+        Assert.AreEqual("Updated child row", captured.Items[0].Text);
+        Assert.IsFalse(captured.Items[0].IsDone);
+        var current = Assert.IsInstanceOfType<WorkpadDto>(session.Parameters[nameof(WorkpadForm.State)]);
+        Assert.AreEqual(captured.Notes, current.Notes);
+        CollectionAssert.AreEqual(captured.Items, current.Items);
     }
 
     [TestMethod]
-    public void NoteCardRoundTrip_UsesDifferentComponentAndRestoresItsOwnDto()
+    public async Task NoteCardRoundTrip_UsesDifferentComponentAndCapturesLatestChildCallback()
     {
         var note = new NoteCardDto("A thought", "First line\nSecond line", "Lilac", true);
         var snapshot = Envelope("note-card", SnapshotJson.Capture(note));
         var restoredEnvelope = SnapshotJson.Deserialize(SnapshotJson.Serialize(snapshot), snapshot.Id);
-        var session = EditorRegistry.Restore(restoredEnvelope);
-        var model = Assert.IsInstanceOfType<NoteCardEditor>(session.Parameters[nameof(NoteCardForm.Model)]);
+        var session = EditorRegistry.Restore(restoredEnvelope, new object());
+        var model = Assert.IsInstanceOfType<NoteCardDto>(session.Parameters[nameof(NoteCardForm.State)]);
 
         Assert.AreEqual(typeof(NoteCardForm), session.ComponentType);
         Assert.AreEqual("note-card", session.ComponentName);
-        Assert.AreEqual(note, model.ToDto());
-        model.Body = "Edited after restore";
+        Assert.AreEqual(note, model);
+        var callback = Assert.IsInstanceOfType<EventCallback<NoteCardDto>>(session.Parameters[nameof(NoteCardForm.StateChanged)]);
+        await callback.InvokeAsync(model with { Body = "Edited after restore", Theme = "Mint", IsPinned = false });
         Assert.AreEqual(note, SnapshotJson.ReadState<NoteCardDto>(restoredEnvelope.State));
         Assert.AreEqual("Edited after restore", SnapshotJson.ReadState<NoteCardDto>(session.CaptureState()).Body);
+        Assert.AreEqual("Mint", SnapshotJson.ReadState<NoteCardDto>(session.CaptureState()).Theme);
+        Assert.IsFalse(SnapshotJson.ReadState<NoteCardDto>(session.CaptureState()).IsPinned);
     }
 
     [TestMethod]
@@ -79,7 +94,7 @@ public sealed class SnapshotTests
         Assert.ThrowsExactly<SnapshotDataException>(() =>
             SnapshotJson.Deserialize(validJson.Replace("\"isPinned\":false", "\"unexpected\":false"), snapshot.Id));
         Assert.ThrowsExactly<SnapshotDataException>(() =>
-            EditorRegistry.Create("System.String"));
+            EditorRegistry.Create("System.String", new object()));
     }
 
     [TestMethod]

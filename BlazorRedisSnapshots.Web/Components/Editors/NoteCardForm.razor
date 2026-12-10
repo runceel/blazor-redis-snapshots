@@ -1,26 +1,19 @@
 @using BlazorRedisSnapshots.Web.Snapshots
 
-<section class="panel note-card @Model.Theme.ToLowerInvariant()" data-component="note-card">
+<section class="panel note-card @State.Theme.ToLowerInvariant()" data-component="note-card">
     <div class="panel-heading">
         <h2>Note card</h2>
         <span class="component-tag">note-card</span>
     </div>
-    <p class="muted">A different component, with its own DTO and fields.</p>
-    <label for="note-heading">Heading</label>
-    <input id="note-heading" maxlength="120" @bind="Model.Heading" @bind:event="oninput" placeholder="An idea to remember" />
-    <label for="note-body">Body</label>
-    <textarea id="note-body" rows="9" maxlength="6000" @bind="Model.Body" @bind:event="oninput" placeholder="Leave yourself a note..."></textarea>
-    <label for="note-theme">Color theme</label>
-    <select id="note-theme" @bind="Model.Theme">
-        <option>Sand</option><option>Mint</option><option>Lilac</option>
-    </select>
-    <label class="checkbox-label" for="note-pinned">
-        <input id="note-pinned" type="checkbox" @bind="Model.IsPinned" />
-        Pin this note
-    </label>
+    <p class="muted">A different component, with its own DTO and child editors.</p>
+    <NoteContentEditor State="State" StateChanged="StateChanged" />
+    <NoteSettingsEditor State="State" StateChanged="StateChanged" />
 </section>
 
 @code {
     [Parameter, EditorRequired]
-    public NoteCardEditor Model { get; set; } = default!;
+    public NoteCardDto State { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<NoteCardDto> StateChanged { get; set; }
 }

@@ -1,0 +1,33 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="checklist-editor">
+    <div class="panel-heading checklist-heading">
+        <h2>Checklist <span class="count">@Items.Count / 20</span></h2>
+        <button class="secondary" @onclick="AddItem" disabled="@(Items.Count >= 20)">Add item</button>
+    </div>
+    @if (Items.Count == 0)
+    {
+        <p class="muted">No items yet. Add a row to start your checklist.</p>
+    }
+    @foreach (var item in Items)
+    {
+        <div class="checklist-row" @key="item.Id">
+            <input type="checkbox" aria-label="Mark item complete" @bind:get="item.IsDone" @bind:set="(bool value) => UpdateItem(item with { IsDone = value })" />
+            <input aria-label="Item text" maxlength="200" @bind:get="item.Text" @bind:set="(string value) => UpdateItem(item with { Text = value })" @bind:event="oninput" />
+            <button class="secondary" aria-label="Remove item" @onclick="() => RemoveItem(item.Id)">Remove</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<WorkItemDto> Items { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<List<WorkItemDto>> ItemsChanged { get; set; }
+
+    private Task AddItem() => ItemsChanged.InvokeAsync([.. Items, new(Guid.NewGuid(), "", false)]);
+    private Task RemoveItem(Guid id) => ItemsChanged.InvokeAsync(Items.Where(item => item.Id != id).ToList());
+    private Task UpdateItem(WorkItemDto updated) =>
+        ItemsChanged.InvokeAsync(Items.Select(item => item.Id == updated.Id ? updated : item).ToList());
+}

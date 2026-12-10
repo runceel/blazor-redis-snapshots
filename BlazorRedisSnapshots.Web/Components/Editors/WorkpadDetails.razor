@@ -1,0 +1,33 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="workpad-details">
+    <label for="title">Title</label>
+    <input id="title" maxlength="120" @bind:get="State.Title" @bind:set="SetTitle" @bind:event="oninput" placeholder="A plan for the day" />
+    <div class="field-grid">
+        <div>
+            <label for="priority">Priority</label>
+            <select id="priority" @bind:get="State.Priority" @bind:set="SetPriority">
+                <option>Low</option><option>Normal</option><option>High</option>
+            </select>
+        </div>
+        <div>
+            <label for="due">Due date</label>
+            <input id="due" type="date" @bind:get="State.DueDate" @bind:set="SetDueDate" />
+        </div>
+    </div>
+    <label for="notes">Notes</label>
+    <textarea id="notes" rows="5" maxlength="4000" @bind:get="State.Notes" @bind:set="SetNotes" @bind:event="oninput" placeholder="Ideas worth keeping..."></textarea>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public WorkpadDto State { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<WorkpadDto> StateChanged { get; set; }
+
+    private Task SetTitle(string value) => StateChanged.InvokeAsync(State with { Title = value });
+    private Task SetPriority(string value) => StateChanged.InvokeAsync(State with { Priority = value });
+    private Task SetDueDate(DateOnly? value) => StateChanged.InvokeAsync(State with { DueDate = value });
+    private Task SetNotes(string value) => StateChanged.InvokeAsync(State with { Notes = value });
+}

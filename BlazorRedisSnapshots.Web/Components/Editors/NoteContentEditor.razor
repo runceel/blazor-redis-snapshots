@@ -1,0 +1,19 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="note-content">
+    <label for="note-heading">Heading</label>
+    <input id="note-heading" maxlength="120" @bind:get="State.Heading" @bind:set="SetHeading" @bind:event="oninput" placeholder="An idea to remember" />
+    <label for="note-body">Body</label>
+    <textarea id="note-body" rows="9" maxlength="6000" @bind:get="State.Body" @bind:set="SetBody" @bind:event="oninput" placeholder="Leave yourself a note..."></textarea>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public NoteCardDto State { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<NoteCardDto> StateChanged { get; set; }
+
+    private Task SetHeading(string value) => StateChanged.InvokeAsync(State with { Heading = value });
+    private Task SetBody(string value) => StateChanged.InvokeAsync(State with { Body = value });
+}

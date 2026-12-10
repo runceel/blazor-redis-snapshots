@@ -1,0 +1,23 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="note-settings">
+    <label for="note-theme">Color theme</label>
+    <select id="note-theme" @bind:get="State.Theme" @bind:set="SetTheme">
+        <option>Sand</option><option>Mint</option><option>Lilac</option>
+    </select>
+    <label class="checkbox-label" for="note-pinned">
+        <input id="note-pinned" type="checkbox" @bind:get="State.IsPinned" @bind:set="SetPinned" />
+        Pin this note
+    </label>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public NoteCardDto State { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<NoteCardDto> StateChanged { get; set; }
+
+    private Task SetTheme(string value) => StateChanged.InvokeAsync(State with { Theme = value });
+    private Task SetPinned(bool value) => StateChanged.InvokeAsync(State with { IsPinned = value });
+}
