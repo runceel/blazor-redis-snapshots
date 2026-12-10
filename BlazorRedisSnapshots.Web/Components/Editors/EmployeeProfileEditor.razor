@@ -1,0 +1,15 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<section class="panel" data-component="employee-profile">
+    <div class="panel-heading"><h2>Employee profile</h2><span class="component-tag">Draft workspace</span></div>
+    <p class="muted">Prepare employee information. Saving a snapshot does not update the directory or a personnel database.</p>
+    <ProfileIdentityFields State="State" StateChanged="StateChanged" />
+    <ProfileWorkDetails State="State" StateChanged="StateChanged" />
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmployeeProfileDto State { get; set; } = default!;
+    [Parameter]
+    public EventCallback<EmployeeProfileDto> StateChanged { get; set; }
+}

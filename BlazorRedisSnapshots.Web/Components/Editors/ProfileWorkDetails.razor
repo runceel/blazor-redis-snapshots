@@ -1,0 +1,35 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="profile-work-details">
+    <h3 class="section-title">Work arrangements</h3>
+    <div class="field-grid">
+        <div>
+            <label for="profile-location">Location</label>
+            <input id="profile-location" maxlength="120" @bind:get="State.Location" @bind:set="SetLocation" />
+        </div>
+        <div>
+            <label for="profile-manager">Manager</label>
+            <input id="profile-manager" maxlength="120" @bind:get="State.Manager" @bind:set="SetManager" />
+        </div>
+        <div>
+            <label for="profile-start">Start date</label>
+            <input id="profile-start" type="date" @bind:get="State.StartDate" @bind:set="SetStartDate" />
+        </div>
+    </div>
+    <label class="checkbox-label"><input type="checkbox" @bind:get="State.IsRemote" @bind:set="SetRemote" /> Remote work arrangement</label>
+    <label for="profile-notes">Profile notes</label>
+    <textarea id="profile-notes" rows="4" maxlength="4000" @bind:get="State.Notes" @bind:set="SetNotes" placeholder="Use fictional information only."></textarea>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmployeeProfileDto State { get; set; } = default!;
+    [Parameter]
+    public EventCallback<EmployeeProfileDto> StateChanged { get; set; }
+
+    private Task SetLocation(string value) => StateChanged.InvokeAsync(State with { Location = value });
+    private Task SetManager(string value) => StateChanged.InvokeAsync(State with { Manager = value });
+    private Task SetStartDate(DateOnly? value) => StateChanged.InvokeAsync(State with { StartDate = value });
+    private Task SetRemote(bool value) => StateChanged.InvokeAsync(State with { IsRemote = value });
+    private Task SetNotes(string value) => StateChanged.InvokeAsync(State with { Notes = value });
+}

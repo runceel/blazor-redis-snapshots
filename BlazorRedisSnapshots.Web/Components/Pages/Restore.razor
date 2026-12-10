@@ -3,15 +3,13 @@
 @inject RedisSnapshotStore Store
 @inject ILogger<Restore> Logger
 
-<PageTitle>Restore a snapshot</PageTitle>
-
-<p class="eyebrow">02 / CHOOSE &amp; RESTORE</p>
-<h1>Pick a moment.<br />Bring your workpad back.</h1>
-<p class="intro">Each snapshot contains a component name and its state DTO. Choose one to restore the matching DynamicComponent and all its saved values.</p>
+<PageTitle>Saved employee workspaces</PageTitle>
+<h1>Saved workspaces</h1>
+<p class="intro">Try the same snapshot in two ways: rebuild it here with DynamicComponent, or open its employee page with the original saved state.</p>
 
 <section class="panel">
     <div class="panel-heading">
-        <h2>Snapshot library <span class="count">@_snapshots.Count / 50</span></h2>
+        <h2>Workspace snapshots <span class="count">@_snapshots.Count / 50</span></h2>
         <button class="secondary" @onclick="Refresh" disabled="@_busy">Refresh list</button>
     </div>
     <p class="muted">Newest first · 30-minute TTL · expired or missing entries are removed from the index</p>
@@ -29,73 +27,35 @@
     }
     else if (_snapshots.Count == 0 && _error is null)
     {
-        <div class="empty-state"><h3>No saved moments yet</h3><p>Save a named snapshot in the editor. Cached snapshots expire after 30 minutes.</p></div>
+        <div class="empty-state"><h3>No saved workspaces yet</h3><p>Save a named snapshot from Employees, Profile, or Onboarding.</p></div>
     }
     @foreach (var snapshot in _snapshots)
     {
-        <article class="snapshot-card" @key="snapshot.Id">
+        <article class="snapshot-card" @key="snapshot.Id" data-snapshot-id="@snapshot.Id.ToString("N")">
             <div>
                 <h3>@snapshot.Name</h3>
-                <p><span class="component-tag">@EditorRegistry.Resolve(snapshot.ComponentName).Label</span> <code>@snapshot.ComponentName</code></p>
+                <p><span class="component-tag">@EditorRegistry.Resolve(snapshot.ComponentName).Label</span></p>
                 <small>Saved @snapshot.SavedAt.ToLocalTime().ToString("g") · expires @snapshot.ExpiresAt.ToLocalTime().ToString("T")</small>
             </div>
             <div class="snapshot-actions">
-                <a class="button primary" href="@($"/?snapshot={snapshot.Id:N}")">Restore</a>
+                <button class="primary" @onclick="() => RestoreHere(snapshot.Id)" disabled="@_busy">Restore here</button>
+                <a class="button secondary" href="@EditorRegistry.RestoredPageUrl(snapshot)">Open restored page</a>
                 <button class="secondary" @onclick="() => Delete(snapshot.Id)" disabled="@_busy">Delete</button>
             </div>
         </article>
     }
 </section>
-<p class="below-panel"><a class="text-link" href="/">Return to editor</a> · Unsaved edits are not kept when you leave the editor.</p>
 
-@code {
-    private IReadOnlyList<SnapshotDto> _snapshots = [];
-    private bool _busy;
-    private string? _error;
-    private string? _status;
-
-    protected override Task OnInitializedAsync() => Refresh();
-
-    private async Task Refresh()
-    {
-        _busy = true;
-        _error = null;
-        _status = null;
-        _snapshots = [];
-        try
-        {
-            _snapshots = await Store.ListAsync();
-        }
-        catch (Exception ex) when (SnapshotErrors.IsExpected(ex))
-        {
-            Logger.LogWarning(ex, "Snapshot listing failed");
-            _error = SnapshotErrors.Message(ex);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
-
-    private async Task Delete(Guid id)
-    {
-        _busy = true;
-        _error = null;
-        _status = null;
-        try
-        {
-            await Store.DeleteAsync(id);
-            _snapshots = _snapshots.Where(snapshot => snapshot.Id != id).ToList();
-            _status = "Snapshot deleted (or already expired).";
-        }
-        catch (Exception ex) when (SnapshotErrors.IsExpected(ex))
-        {
-            Logger.LogWarning(ex, "Snapshot deletion failed for {SnapshotId}", id);
-            _error = SnapshotErrors.Message(ex);
-        }
-        finally
-        {
-            _busy = false;
-        }
-    }
+@if (_inlineSession is not null && _inlineSnapshot is not null)
+{
+    <section class="inline-workspace" data-testid="inline-workspace">
+        <div class="inline-heading">
+            <div><p class="eyebrow">RESTORED HERE / DYNAMICCOMPONENT</p><h2>@_inlineSnapshot.Name</h2><p class="muted">@EditorRegistry.Resolve(_inlineSnapshot.ComponentName).Label · URL stays on Saved workspaces</p></div>
+            <a class="button secondary" href="@EditorRegistry.RestoredPageUrl(_inlineSnapshot)">Open original on its page</a>
+        </div>
+        <p class="inline-note">This is an independent editable copy. Edits here change neither the saved snapshot nor your page drafts. Opening its page reads the original snapshot again.</p>
+        <DynamicComponent Type="_inlineSession.ComponentType" Parameters="_inlineSession.Parameters" @key="_inlineKey" />
+    </section>
 }
+<p class="below-panel"><a class="text-link" href="/employees">Return to employees</a> · Page drafts stay in the current circuit; a reload starts a new one.</p>
+<p class="muted">Only version 2 employee workspaces are listed. Earlier demo snapshots use a separate Redis namespace and remain untouched until their existing expiry.</p>

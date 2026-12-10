@@ -1,0 +1,36 @@
+@using BlazorRedisSnapshots.Web.Employees
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="onboarding-details">
+    <label for="onboarding-name">Employee name</label>
+    <input id="onboarding-name" maxlength="120" @bind:get="State.EmployeeName" @bind:set="SetName" placeholder="Fictional employee name" />
+    <div class="field-grid">
+        <div>
+            <label for="onboarding-department">Department</label>
+            <select id="onboarding-department" @bind:get="State.Department" @bind:set="SetDepartment">
+                @foreach (var department in EmployeeData.Departments)
+                {
+                    <option>@department</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="onboarding-start">Start date</label>
+            <input id="onboarding-start" type="date" @bind:get="State.StartDate" @bind:set="SetStartDate" />
+        </div>
+    </div>
+    <label for="onboarding-notes">Onboarding notes</label>
+    <textarea id="onboarding-notes" rows="4" maxlength="4000" @bind:get="State.Notes" @bind:set="SetNotes" placeholder="First-week arrangements and reminders"></textarea>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmployeeOnboardingDto State { get; set; } = default!;
+    [Parameter]
+    public EventCallback<EmployeeOnboardingDto> StateChanged { get; set; }
+
+    private Task SetName(string value) => StateChanged.InvokeAsync(State with { EmployeeName = value });
+    private Task SetDepartment(string value) => StateChanged.InvokeAsync(State with { Department = value });
+    private Task SetStartDate(DateOnly? value) => StateChanged.InvokeAsync(State with { StartDate = value });
+    private Task SetNotes(string value) => StateChanged.InvokeAsync(State with { Notes = value });
+}

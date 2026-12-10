@@ -1,11 +1,11 @@
 using System.Text.Json;
-using BlazorRedisSnapshots.Web.Catalog;
 using BlazorRedisSnapshots.Web.Components.Editors;
+using BlazorRedisSnapshots.Web.Employees;
 using Microsoft.AspNetCore.Components;
 
 namespace BlazorRedisSnapshots.Web.Snapshots;
 
-public sealed record EditorDefinition(string Name, string Label, Type ComponentType);
+public sealed record EditorDefinition(string Name, string Label, string TabLabel, string Route, Type ComponentType);
 
 public sealed record EditorSession(
     string ComponentName, Type ComponentType,
@@ -15,21 +15,37 @@ public static class EditorRegistry
 {
     public static IReadOnlyList<EditorDefinition> Definitions { get; } =
     [
-        new("workpad", "Workpad checklist", typeof(WorkpadForm)),
-        new("note-card", "Note card", typeof(NoteCardForm)),
-        new("catalog-browser", "Catalog search & detail", typeof(CatalogBrowserForm))
+        new("employee-directory", "Employee directory", "Employees", "/employees", typeof(EmployeeDirectoryView)),
+        new("employee-profile", "Employee profile", "Profile", "/profile", typeof(EmployeeProfileEditor)),
+        new("employee-onboarding", "Employee onboarding", "Onboarding", "/onboarding", typeof(EmployeeOnboardingEditor))
     ];
 
     public static EditorDefinition Resolve(string name) =>
         Definitions.FirstOrDefault(definition => definition.Name == name)
-        ?? throw new SnapshotDataException("The snapshot names an unknown component.");
+        ?? throw new SnapshotDataException("This workspace names an unsupported screen or earlier demo type.");
+
+    public static string RouteFor(SnapshotDto snapshot)
+    {
+        SnapshotJson.Validate(snapshot);
+        if (snapshot.ComponentName == "employee-directory")
+        {
+            var state = SnapshotJson.ReadState<EmployeeDirectoryDto>(snapshot.State);
+            return state.Stage == "detail"
+                ? "/employees/" + Uri.EscapeDataString(state.SelectedEmployeeId!)
+                : "/employees";
+        }
+        return Resolve(snapshot.ComponentName).Route;
+    }
+
+    public static string RestoredPageUrl(SnapshotDto snapshot) =>
+        $"{RouteFor(snapshot)}?snapshot={snapshot.Id:N}&restore={Guid.NewGuid():N}";
 
     public static EditorSession Create(string name, object receiver) => name switch
     {
-        "workpad" => WorkpadSession(new("", "", "Normal", null, []), receiver),
-        "note-card" => NoteCardSession(new("", "", "Sand", false), receiver),
-        "catalog-browser" => CatalogSession(new(new("", "All"), null, "search", null), receiver),
-        _ => throw new SnapshotDataException("The selected component is not allowed.")
+        "employee-directory" => DirectorySession(new(new("", "All"), null, "search", null), receiver),
+        "employee-profile" => ProfileSession(new("", "", "Engineering", "", "", null, "", false), receiver),
+        "employee-onboarding" => OnboardingSession(new("", "Engineering", null, "", []), receiver),
+        _ => throw new SnapshotDataException("The selected employee screen is not allowed.")
     };
 
     public static EditorSession Restore(SnapshotDto snapshot, object receiver)
@@ -37,10 +53,10 @@ public static class EditorRegistry
         SnapshotJson.Validate(snapshot);
         return snapshot.ComponentName switch
         {
-            "workpad" => WorkpadSession(SnapshotJson.ReadState<WorkpadDto>(snapshot.State), receiver),
-            "note-card" => NoteCardSession(SnapshotJson.ReadState<NoteCardDto>(snapshot.State), receiver),
-            "catalog-browser" => CatalogSession(SnapshotJson.ReadState<CatalogBrowserDto>(snapshot.State), receiver),
-            _ => throw new SnapshotDataException("The saved component is not allowed.")
+            "employee-directory" => DirectorySession(SnapshotJson.ReadState<EmployeeDirectoryDto>(snapshot.State), receiver),
+            "employee-profile" => ProfileSession(SnapshotJson.ReadState<EmployeeProfileDto>(snapshot.State), receiver),
+            "employee-onboarding" => OnboardingSession(SnapshotJson.ReadState<EmployeeOnboardingDto>(snapshot.State), receiver),
+            _ => throw new SnapshotDataException("The saved employee screen is not allowed.")
         };
     }
 
@@ -49,66 +65,69 @@ public static class EditorRegistry
         _ = Resolve(componentName);
         switch (componentName)
         {
-            case "workpad":
-                var workpad = SnapshotJson.ReadState<WorkpadDto>(state);
-                if (workpad.Title is null || workpad.Title.Length > 120 ||
-                    workpad.Notes is null || workpad.Notes.Length > 4000 ||
-                    workpad.Priority is not ("Normal" or "High" or "Low") ||
-                    workpad.Items is null || workpad.Items.Count > 20 ||
-                    workpad.Items.Any(item => item is null || item.Id == Guid.Empty ||
-                        item.Text is null || item.Text.Length > 200) ||
-                    workpad.Items.Select(item => item.Id).Distinct().Count() != workpad.Items.Count)
-                    throw new SnapshotDataException("The saved checklist values are invalid.");
+            case "employee-directory":
+                EmployeeData.Validate(SnapshotJson.ReadState<EmployeeDirectoryDto>(state));
                 break;
-            case "note-card":
-                var note = SnapshotJson.ReadState<NoteCardDto>(state);
-                if (note.Heading is null || note.Heading.Length > 120 ||
-                    note.Body is null || note.Body.Length > 6000 ||
-                    note.Theme is not ("Sand" or "Mint" or "Lilac"))
-                    throw new SnapshotDataException("The saved note card values are invalid.");
+            case "employee-profile":
+                var profile = SnapshotJson.ReadState<EmployeeProfileDto>(state);
+                if (profile.FullName is null || profile.FullName.Length > 120 ||
+                    profile.JobTitle is null || profile.JobTitle.Length > 120 ||
+                    !EmployeeData.Departments.Contains(profile.Department) ||
+                    profile.Location is null || profile.Location.Length > 120 ||
+                    profile.Manager is null || profile.Manager.Length > 120 ||
+                    profile.Notes is null || profile.Notes.Length > 4000)
+                    throw new SnapshotDataException("The saved employee profile values are invalid.");
                 break;
-            case "catalog-browser":
-                CatalogData.Validate(SnapshotJson.ReadState<CatalogBrowserDto>(state));
+            case "employee-onboarding":
+                var onboarding = SnapshotJson.ReadState<EmployeeOnboardingDto>(state);
+                if (onboarding.EmployeeName is null || onboarding.EmployeeName.Length > 120 ||
+                    !EmployeeData.Departments.Contains(onboarding.Department) ||
+                    onboarding.Notes is null || onboarding.Notes.Length > 4000 ||
+                    onboarding.Tasks is null || onboarding.Tasks.Count > 20 ||
+                    onboarding.Tasks.Any(task => task is null || task.Id == Guid.Empty ||
+                        task.Title is null || task.Title.Length > 200) ||
+                    onboarding.Tasks.Select(task => task.Id).Distinct().Count() != onboarding.Tasks.Count)
+                    throw new SnapshotDataException("The saved onboarding values are invalid.");
                 break;
         }
     }
 
-    private static EditorSession WorkpadSession(WorkpadDto initial, object receiver)
+    private static EditorSession DirectorySession(EmployeeDirectoryDto initial, object receiver)
     {
         var state = initial;
-        var parameters = new Dictionary<string, object> { [nameof(WorkpadForm.State)] = state };
-        parameters[nameof(WorkpadForm.StateChanged)] = EventCallback.Factory.Create<WorkpadDto>(
+        var parameters = new Dictionary<string, object> { [nameof(EmployeeDirectoryView.State)] = state };
+        parameters[nameof(EmployeeDirectoryView.StateChanged)] = EventCallback.Factory.Create<EmployeeDirectoryDto>(
             receiver, value =>
             {
                 state = value;
-                parameters[nameof(WorkpadForm.State)] = state;
+                parameters[nameof(EmployeeDirectoryView.State)] = state;
             });
-        return new("workpad", typeof(WorkpadForm), parameters, () => SnapshotJson.Capture(state));
+        return new("employee-directory", typeof(EmployeeDirectoryView), parameters, () => SnapshotJson.Capture(state));
     }
 
-    private static EditorSession NoteCardSession(NoteCardDto initial, object receiver)
+    private static EditorSession ProfileSession(EmployeeProfileDto initial, object receiver)
     {
         var state = initial;
-        var parameters = new Dictionary<string, object> { [nameof(NoteCardForm.State)] = state };
-        parameters[nameof(NoteCardForm.StateChanged)] = EventCallback.Factory.Create<NoteCardDto>(
+        var parameters = new Dictionary<string, object> { [nameof(EmployeeProfileEditor.State)] = state };
+        parameters[nameof(EmployeeProfileEditor.StateChanged)] = EventCallback.Factory.Create<EmployeeProfileDto>(
             receiver, value =>
             {
                 state = value;
-                parameters[nameof(NoteCardForm.State)] = state;
+                parameters[nameof(EmployeeProfileEditor.State)] = state;
             });
-        return new("note-card", typeof(NoteCardForm), parameters, () => SnapshotJson.Capture(state));
+        return new("employee-profile", typeof(EmployeeProfileEditor), parameters, () => SnapshotJson.Capture(state));
     }
 
-    private static EditorSession CatalogSession(CatalogBrowserDto initial, object receiver)
+    private static EditorSession OnboardingSession(EmployeeOnboardingDto initial, object receiver)
     {
         var state = initial;
-        var parameters = new Dictionary<string, object> { [nameof(CatalogBrowserForm.State)] = state };
-        parameters[nameof(CatalogBrowserForm.StateChanged)] = EventCallback.Factory.Create<CatalogBrowserDto>(
+        var parameters = new Dictionary<string, object> { [nameof(EmployeeOnboardingEditor.State)] = state };
+        parameters[nameof(EmployeeOnboardingEditor.StateChanged)] = EventCallback.Factory.Create<EmployeeOnboardingDto>(
             receiver, value =>
             {
                 state = value;
-                parameters[nameof(CatalogBrowserForm.State)] = state;
+                parameters[nameof(EmployeeOnboardingEditor.State)] = state;
             });
-        return new("catalog-browser", typeof(CatalogBrowserForm), parameters, () => SnapshotJson.Capture(state));
+        return new("employee-onboarding", typeof(EmployeeOnboardingEditor), parameters, () => SnapshotJson.Capture(state));
     }
 }

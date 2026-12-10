@@ -1,0 +1,23 @@
+@using BlazorRedisSnapshots.Web.Employees
+
+<article class="employee-detail" data-child="employee-detail" data-employee-id="@Employee.Id">
+    <button class="secondary" @onclick="BackRequested">Back to employees</button>
+    <p class="eyebrow">@Employee.Id / @Employee.Department</p>
+    <h3>@Employee.FullName</h3>
+    <p class="employee-role">@Employee.JobTitle</p>
+    <dl class="employee-facts">
+        <div><dt>Work email</dt><dd>@Employee.Email</dd></div>
+        <div><dt>Location</dt><dd>@Employee.Location</dd></div>
+        <div><dt>Start date</dt><dd>@Employee.StartDate.ToString("yyyy-MM-dd")</dd></div>
+        <div><dt>Department</dt><dd>@Employee.Department</dd></div>
+    </dl>
+    <p class="employee-about">@Employee.About</p>
+    <p class="muted">This is a fixed fictional record. Returning keeps your search conditions, results, and last-viewed employee.</p>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmployeeRecord Employee { get; set; } = default!;
+    [Parameter]
+    public EventCallback BackRequested { get; set; }
+}

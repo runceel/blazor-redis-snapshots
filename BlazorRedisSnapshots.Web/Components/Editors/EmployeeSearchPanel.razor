@@ -1,0 +1,72 @@
+@using BlazorRedisSnapshots.Web.Employees
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="employee-search">
+    <p class="muted">Find a colleague in six fictional records. Profile and onboarding workspaces are separate drafts.</p>
+    <form @onsubmit="SearchRequested" @onsubmit:preventDefault>
+        <div class="field-grid">
+            <div>
+                <label for="employee-keyword">Name or role</label>
+                <input id="employee-keyword" maxlength="120" @bind:get="Draft.Keyword" @bind:set="SetKeyword" placeholder="Search by name or role" />
+            </div>
+            <div>
+                <label for="employee-department">Department</label>
+                <select id="employee-department" @bind:get="Draft.Department" @bind:set="SetDepartment">
+                    <option value="All">All departments</option>
+                    @foreach (var department in EmployeeData.Departments)
+                    {
+                        <option value="@department">@department</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <button type="submit" class="primary directory-search-button">Search employees</button>
+    </form>
+    @if (Applied is null)
+    {
+        <div class="empty-state"><h3>Find your team</h3><p>No search yet. Choose a department or search all employees.</p></div>
+    }
+    else
+    {
+        <p class="muted" data-testid="directory-applied">Results for "@Applied.Keyword" in @Applied.Department · @Results.Count employees</p>
+        @if (Draft != Applied)
+        {
+            <p class="draft-note">Search conditions have changed. These results still use the last executed search.</p>
+        }
+        @if (Results.Count == 0)
+        {
+            <p class="empty-state" role="status">No employees found. Try a different name, role, or department.</p>
+        }
+        @foreach (var employee in Results)
+        {
+            <article class="employee-result @(employee.Id == SelectedEmployeeId ? "selected" : "")" @key="employee.Id" data-employee-id="@employee.Id">
+                <div>
+                    <h3>@employee.FullName</h3>
+                    <p>@employee.JobTitle</p>
+                    <small>@employee.Department · @employee.Location @(employee.Id == SelectedEmployeeId ? "· last viewed" : "")</small>
+                </div>
+                <button type="button" class="secondary" @onclick="() => EmployeeSelected.InvokeAsync(employee.Id)" aria-label="@($"View {employee.FullName}")">View employee</button>
+            </article>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmployeeSearchDto Draft { get; set; } = default!;
+    [Parameter]
+    public EventCallback<EmployeeSearchDto> DraftChanged { get; set; }
+    [Parameter]
+    public EmployeeSearchDto? Applied { get; set; }
+    [Parameter, EditorRequired]
+    public IReadOnlyList<EmployeeRecord> Results { get; set; } = [];
+    [Parameter]
+    public string? SelectedEmployeeId { get; set; }
+    [Parameter]
+    public EventCallback SearchRequested { get; set; }
+    [Parameter]
+    public EventCallback<string> EmployeeSelected { get; set; }
+
+    private Task SetKeyword(string value) => DraftChanged.InvokeAsync(Draft with { Keyword = value });
+    private Task SetDepartment(string value) => DraftChanged.InvokeAsync(Draft with { Department = value });
+}

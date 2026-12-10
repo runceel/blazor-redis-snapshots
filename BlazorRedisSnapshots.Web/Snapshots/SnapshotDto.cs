@@ -4,17 +4,19 @@ using System.Text.Json.Serialization;
 namespace BlazorRedisSnapshots.Web.Snapshots;
 
 // Only values cross the persistence boundary: no components, circuits or services.
-public sealed record WorkItemDto(Guid Id, string Text, bool IsDone);
+public sealed record OnboardingTaskDto(Guid Id, string Title, bool IsCompleted);
 
-public sealed record WorkpadDto(
-    string Title, string Notes, string Priority, DateOnly? DueDate, List<WorkItemDto> Items);
+public sealed record EmployeeOnboardingDto(
+    string EmployeeName, string Department, DateOnly? StartDate, string Notes, List<OnboardingTaskDto> Tasks);
 
-public sealed record NoteCardDto(string Heading, string Body, string Theme, bool IsPinned);
+public sealed record EmployeeProfileDto(
+    string FullName, string JobTitle, string Department, string Location, string Manager,
+    DateOnly? StartDate, string Notes, bool IsRemote);
 
-public sealed record CatalogCriteriaDto(string Keyword, string Category);
+public sealed record EmployeeSearchDto(string Keyword, string Department);
 
-public sealed record CatalogBrowserDto(
-    CatalogCriteriaDto Draft, CatalogCriteriaDto? Applied, string Stage, string? SelectedItemId);
+public sealed record EmployeeDirectoryDto(
+    EmployeeSearchDto Draft, EmployeeSearchDto? Applied, string Stage, string? SelectedEmployeeId);
 
 public sealed record SnapshotDto(
     int SchemaVersion, Guid Id, string Name, DateTimeOffset SavedAt,
@@ -72,7 +74,7 @@ public static class SnapshotJson
 
     public static void Validate(SnapshotDto snapshot)
     {
-        if (snapshot.SchemaVersion != 1 || snapshot.Id == Guid.Empty ||
+        if (snapshot.SchemaVersion != 2 || snapshot.Id == Guid.Empty ||
             string.IsNullOrWhiteSpace(snapshot.Name) || snapshot.Name.Length > 80 ||
             snapshot.SavedAt == default || snapshot.ExpiresAt <= snapshot.SavedAt ||
             snapshot.State.ValueKind != JsonValueKind.Object)

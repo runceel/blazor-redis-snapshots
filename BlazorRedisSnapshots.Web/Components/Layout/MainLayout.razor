@@ -1,15 +1,19 @@
 ﻿@inherits LayoutComponentBase
+@using BlazorRedisSnapshots.Web.Snapshots
 
 <div class="shell">
     <header>
-        <a class="brand" href="/">Workpad <span>Redis snapshots</span></a>
+        <a class="brand" href="/employees">Employee Management <span>Local workspace demo</span></a>
         <nav aria-label="Main navigation">
-            <NavLink href="/" Match="NavLinkMatch.All">Editor</NavLink>
-            <NavLink href="/restore">Restore snapshots</NavLink>
+            @foreach (var screen in EditorRegistry.Definitions)
+            {
+                <NavLink href="@screen.Route">@screen.TabLabel</NavLink>
+            }
+            <NavLink href="/restore">Saved workspaces</NavLink>
         </nav>
     </header>
     <main>@Body</main>
-    <footer>Single-user local demo · .NET 10 · Interactive Server · prerender disabled</footer>
+    <footer>Fictional employee data only · Single-user local demo · No personnel database · .NET 10 / Interactive Server</footer>
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>

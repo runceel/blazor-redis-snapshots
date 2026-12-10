@@ -1,0 +1,18 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<section class="panel" data-component="employee-onboarding">
+    <div class="panel-heading"><h2>Employee onboarding</h2><span class="component-tag">Draft workspace</span></div>
+    <p class="muted">Plan a fictional employee's first days. Tasks are local planning state, not assigned work or notifications.</p>
+    <OnboardingDetails State="State" StateChanged="StateChanged" />
+    <OnboardingChecklist Tasks="State.Tasks" TasksChanged="UpdateTasks" />
+    <p class="muted" data-testid="onboarding-summary">@State.Tasks.Count(task => task.IsCompleted) of @State.Tasks.Count tasks complete</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmployeeOnboardingDto State { get; set; } = default!;
+    [Parameter]
+    public EventCallback<EmployeeOnboardingDto> StateChanged { get; set; }
+
+    private Task UpdateTasks(List<OnboardingTaskDto> tasks) => StateChanged.InvokeAsync(State with { Tasks = tasks });
+}

@@ -1,0 +1,40 @@
+<h1>@Title</h1>
+<p class="intro">Fictional employee workspaces. In-page navigation keeps your drafts for this browser circuit; save a snapshot before reloading or closing the tab.</p>
+@if (Error is not null)
+{
+    <div class="notice error" role="alert">@Error</div>
+}
+@if (Status is not null)
+{
+    <div class="notice" role="status">@Status</div>
+}
+@if (Loading)
+{
+    <p role="status">Restoring your employee workspace...</p>
+}
+else if (Unavailable)
+{
+    <p><a href="/restore">Choose a valid saved workspace</a> or use the navigation to open another page.</p>
+}
+else
+{
+    <div class="workspace-toolbar"><p class="muted">Draft changes stay in this tab, not in a personnel database.</p><button class="secondary" @onclick="ResetRequested" disabled="@Busy">New workspace</button></div>
+    <div class="workspace" @key="Revision">
+        <fieldset class="editor-fieldset" disabled="@Busy">@ChildContent</fieldset>
+        <SnapshotSavePanel InitialName="@InitialName" Busy="Busy" SaveRequested="SaveRequested" />
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public Guid Revision { get; set; }
+    [Parameter] public string InitialName { get; set; } = "";
+    [Parameter] public string? Error { get; set; }
+    [Parameter] public string? Status { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Unavailable { get; set; }
+    [Parameter] public EventCallback<string> SaveRequested { get; set; }
+    [Parameter] public EventCallback ResetRequested { get; set; }
+}

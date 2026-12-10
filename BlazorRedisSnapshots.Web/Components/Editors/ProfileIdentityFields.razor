@@ -1,0 +1,34 @@
+@using BlazorRedisSnapshots.Web.Employees
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="profile-identity">
+    <h3 class="section-title">Employee information</h3>
+    <label for="profile-name">Full name</label>
+    <input id="profile-name" maxlength="120" @bind:get="State.FullName" @bind:set="SetName" placeholder="Fictional employee name" />
+    <div class="field-grid">
+        <div>
+            <label for="profile-role">Job title</label>
+            <input id="profile-role" maxlength="120" @bind:get="State.JobTitle" @bind:set="SetRole" />
+        </div>
+        <div>
+            <label for="profile-department">Department</label>
+            <select id="profile-department" @bind:get="State.Department" @bind:set="SetDepartment">
+                @foreach (var department in EmployeeData.Departments)
+                {
+                    <option>@department</option>
+                }
+            </select>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmployeeProfileDto State { get; set; } = default!;
+    [Parameter]
+    public EventCallback<EmployeeProfileDto> StateChanged { get; set; }
+
+    private Task SetName(string value) => StateChanged.InvokeAsync(State with { FullName = value });
+    private Task SetRole(string value) => StateChanged.InvokeAsync(State with { JobTitle = value });
+    private Task SetDepartment(string value) => StateChanged.InvokeAsync(State with { Department = value });
+}

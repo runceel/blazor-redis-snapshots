@@ -1,0 +1,39 @@
+@using BlazorRedisSnapshots.Web.Employees
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<section class="panel" data-component="employee-directory">
+    <div class="panel-heading">
+        <h2>Employee directory</h2>
+        <span class="component-tag">Fictional records</span>
+    </div>
+    @if (State.Stage == "search")
+    {
+        <EmployeeSearchPanel Draft="State.Draft" DraftChanged="UpdateDraft"
+                             Applied="State.Applied" Results="Results" SelectedEmployeeId="@State.SelectedEmployeeId"
+                             SearchRequested="Search" EmployeeSelected="OpenDetail" />
+    }
+    else if (State.Stage == "detail")
+    {
+        <EmployeeDetailPanel Employee="EmployeeData.RequireEmployee(State.SelectedEmployeeId!)" BackRequested="BackToResults" />
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmployeeDirectoryDto State { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<EmployeeDirectoryDto> StateChanged { get; set; }
+
+    private IReadOnlyList<EmployeeRecord> Results =>
+        State.Applied is null ? [] : EmployeeData.Search(State.Applied);
+
+    private Task UpdateDraft(EmployeeSearchDto draft) => StateChanged.InvokeAsync(State with { Draft = draft });
+    private Task Search() => StateChanged.InvokeAsync(State with
+    {
+        Applied = State.Draft, Stage = "search", SelectedEmployeeId = null
+    });
+    private Task OpenDetail(string id) =>
+        StateChanged.InvokeAsync(State with { Stage = "detail", SelectedEmployeeId = id });
+    private Task BackToResults() => StateChanged.InvokeAsync(State with { Stage = "search" });
+}

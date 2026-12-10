@@ -1,0 +1,39 @@
+@page "/employees"
+@page "/employees/{EmployeeId}"
+@inherits WorkspacePageBase
+@using BlazorRedisSnapshots.Web.Components.Editors
+@using BlazorRedisSnapshots.Web.Employees
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<PageTitle>Employees</PageTitle>
+<WorkspaceShell Title="Employees" Revision="Revision" InitialName="@InitialName" Error="@Error" Status="@Status"
+                Loading="Loading" Busy="Saving" Unavailable="Unavailable" SaveRequested="Save" ResetRequested="NewWorkspace">
+    <EmployeeDirectoryView State="Workspaces.Directory" StateChanged="UpdateDirectory" />
+</WorkspaceShell>
+
+@code {
+    [Parameter] public string? EmployeeId { get; set; }
+    protected override string ComponentName => "employee-directory";
+
+    protected override void ApplyRouteParameters()
+    {
+        var state = Workspaces.Directory;
+        if (EmployeeId is null)
+        {
+            Workspaces.Directory = state with { Stage = "search" };
+            return;
+        }
+        _ = EmployeeData.RequireEmployee(EmployeeId);
+        Workspaces.Directory = state.Applied is null || !EmployeeData.Search(state.Applied).Any(employee => employee.Id == EmployeeId)
+            ? new(new("", "All"), new("", "All"), "detail", EmployeeId)
+            : state with { Stage = "detail", SelectedEmployeeId = EmployeeId };
+    }
+
+    private void UpdateDirectory(EmployeeDirectoryDto state)
+    {
+        Workspaces.Directory = state;
+        var route = state.Stage == "detail" ? "/employees/" + Uri.EscapeDataString(state.SelectedEmployeeId!) : "/employees";
+        if (new Uri(Navigation.Uri).AbsolutePath != route)
+            Navigation.NavigateTo(route);
+    }
+}

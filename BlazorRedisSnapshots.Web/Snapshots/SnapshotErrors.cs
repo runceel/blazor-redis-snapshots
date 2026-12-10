@@ -4,6 +4,8 @@ namespace BlazorRedisSnapshots.Web.Snapshots;
 
 public static class SnapshotErrors
 {
+    public const string Unavailable = "This workspace is unavailable: it expired, was deleted, or belongs to an earlier demo version. Nothing was restored.";
+
     public static bool IsExpected(Exception ex) =>
         ex is RedisException or SnapshotDataException;
 

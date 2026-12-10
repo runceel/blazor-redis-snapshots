@@ -1,0 +1,15 @@
+@page "/profile"
+@inherits WorkspacePageBase
+@using BlazorRedisSnapshots.Web.Components.Editors
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<PageTitle>Employee profile</PageTitle>
+<WorkspaceShell Title="Employee profile" Revision="Revision" InitialName="@InitialName" Error="@Error" Status="@Status"
+                Loading="Loading" Busy="Saving" Unavailable="Unavailable" SaveRequested="Save" ResetRequested="NewWorkspace">
+    <EmployeeProfileEditor State="Workspaces.Profile" StateChanged="UpdateProfile" />
+</WorkspaceShell>
+
+@code {
+    protected override string ComponentName => "employee-profile";
+    private void UpdateProfile(EmployeeProfileDto state) => Workspaces.Profile = state;
+}

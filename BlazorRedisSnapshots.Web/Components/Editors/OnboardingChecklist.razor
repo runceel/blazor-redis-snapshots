@@ -1,0 +1,34 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="onboarding-checklist">
+    <div class="panel-heading checklist-heading">
+        <h3>Preparation checklist <span class="count">@Tasks.Count / 20</span></h3>
+        <button class="secondary" @onclick="AddTask" disabled="@(Tasks.Count >= 20)">Add task</button>
+    </div>
+    @if (Tasks.Count == 0)
+    {
+        <p class="muted">Add tasks such as equipment setup, team introductions, or a first-day plan.</p>
+    }
+    @foreach (var task in Tasks)
+    {
+        <div class="checklist-row" @key="task.Id">
+            <input type="checkbox" aria-label="Mark task complete" @bind:get="task.IsCompleted" @bind:set="(bool value) => SetCompleted(task.Id, value)" />
+            <input aria-label="Task title" maxlength="200" @bind:get="task.Title" @bind:set="(string value) => SetTitle(task.Id, value)" />
+            <button class="secondary" aria-label="Remove task" @onclick="() => RemoveTask(task.Id)">Remove</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<OnboardingTaskDto> Tasks { get; set; } = [];
+    [Parameter]
+    public EventCallback<List<OnboardingTaskDto>> TasksChanged { get; set; }
+
+    private Task AddTask() => TasksChanged.InvokeAsync([.. Tasks, new(Guid.NewGuid(), "", false)]);
+    private Task RemoveTask(Guid id) => TasksChanged.InvokeAsync(Tasks.Where(task => task.Id != id).ToList());
+    private Task SetTitle(Guid id, string value) =>
+        TasksChanged.InvokeAsync(Tasks.Select(task => task.Id == id ? task with { Title = value } : task).ToList());
+    private Task SetCompleted(Guid id, bool value) =>
+        TasksChanged.InvokeAsync(Tasks.Select(task => task.Id == id ? task with { IsCompleted = value } : task).ToList());
+}

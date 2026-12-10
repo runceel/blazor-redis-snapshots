@@ -7,7 +7,7 @@ public sealed class RedisSnapshotStore(IConnectionMultiplexer connection, TimePr
 {
     public static readonly TimeSpan Retention = TimeSpan.FromMinutes(30);
     public const int Capacity = 50;
-    public const string KeyPrefix = "blazor-redis-snapshots:v1:";
+    public const string KeyPrefix = "blazor-redis-snapshots:v2:";
     public const string IndexKey = KeyPrefix + "index";
 
     // Payload, TTL and index update succeed together on the standalone demo Redis.
@@ -45,7 +45,7 @@ public sealed class RedisSnapshotStore(IConnectionMultiplexer connection, TimePr
     public async Task<SnapshotDto> SaveAsync(string name, string componentName, JsonElement state)
     {
         var now = timeProvider.GetUtcNow();
-        var snapshot = new SnapshotDto(1, Guid.NewGuid(), name.Trim(), now, now + Retention, componentName, state);
+        var snapshot = new SnapshotDto(2, Guid.NewGuid(), name.Trim(), now, now + Retention, componentName, state);
         var json = SnapshotJson.Serialize(snapshot);
         await Database.ScriptEvaluateAsync(SaveScript,
             [KeyPrefix + snapshot.Id.ToString("N"), IndexKey],

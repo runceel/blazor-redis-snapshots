@@ -1,0 +1,15 @@
+@page "/onboarding"
+@inherits WorkspacePageBase
+@using BlazorRedisSnapshots.Web.Components.Editors
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<PageTitle>Employee onboarding</PageTitle>
+<WorkspaceShell Title="Employee onboarding" Revision="Revision" InitialName="@InitialName" Error="@Error" Status="@Status"
+                Loading="Loading" Busy="Saving" Unavailable="Unavailable" SaveRequested="Save" ResetRequested="NewWorkspace">
+    <EmployeeOnboardingEditor State="Workspaces.Onboarding" StateChanged="UpdateOnboarding" />
+</WorkspaceShell>
+
+@code {
+    protected override string ComponentName => "employee-onboarding";
+    private void UpdateOnboarding(EmployeeOnboardingDto state) => Workspaces.Onboarding = state;
+}

@@ -1,0 +1,27 @@
+<aside class="panel save-panel">
+    <p class="eyebrow">WORKSPACE SNAPSHOT</p>
+    <h2>Save this workspace</h2>
+    <p>Keep this page's fields, search, or selection. Saving does not update employee records or assign onboarding tasks.</p>
+    <label for="snapshot-name">Snapshot name</label>
+    <input id="snapshot-name" maxlength="80" @bind="_name" @bind:event="oninput" disabled="@Busy" placeholder="e.g. First-day preparation" />
+    <button class="primary" @onclick="() => SaveRequested.InvokeAsync(_name)" disabled="@(Busy || string.IsNullOrWhiteSpace(_name))">@(Busy ? "Saving..." : "Save snapshot")</button>
+    <a class="text-link" href="/restore">Open saved workspaces →</a>
+    <div class="retention">Redis cache, not permanent storage.<br /><strong>Expires after 30 minutes.</strong><br />Up to 50 snapshots; oldest removed first.</div>
+    <details class="implementation-note"><summary>Two ways to restore</summary><p>Saved workspaces can rebuild the screen inline with DynamicComponent, or open its normal page with the original DTO applied.</p></details>
+</aside>
+
+@code {
+    [Parameter] public string InitialName { get; set; } = "";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<string> SaveRequested { get; set; }
+    private string _name = "";
+    private string? _lastInitialName;
+
+    protected override void OnParametersSet()
+    {
+        if (_lastInitialName == InitialName)
+            return;
+        _name = InitialName;
+        _lastInitialName = InitialName;
+    }
+}

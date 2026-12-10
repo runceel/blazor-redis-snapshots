@@ -1,4 +1,5 @@
 using BlazorRedisSnapshots.Web.Components;
+using BlazorRedisSnapshots.Web.Employees;
 using BlazorRedisSnapshots.Web.Snapshots;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -7,6 +8,7 @@ builder.AddServiceDefaults();
 builder.AddRedisClient("cache");
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RedisSnapshotStore>();
+builder.Services.AddScoped<EmployeeWorkspaces>();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
