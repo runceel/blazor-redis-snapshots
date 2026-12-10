@@ -1,4 +1,5 @@
 using System.Text.Json;
+using BlazorRedisSnapshots.Web.Catalog;
 using BlazorRedisSnapshots.Web.Components.Editors;
 using Microsoft.AspNetCore.Components;
 
@@ -15,7 +16,8 @@ public static class EditorRegistry
     public static IReadOnlyList<EditorDefinition> Definitions { get; } =
     [
         new("workpad", "Workpad checklist", typeof(WorkpadForm)),
-        new("note-card", "Note card", typeof(NoteCardForm))
+        new("note-card", "Note card", typeof(NoteCardForm)),
+        new("catalog-browser", "Catalog search & detail", typeof(CatalogBrowserForm))
     ];
 
     public static EditorDefinition Resolve(string name) =>
@@ -26,6 +28,7 @@ public static class EditorRegistry
     {
         "workpad" => WorkpadSession(new("", "", "Normal", null, []), receiver),
         "note-card" => NoteCardSession(new("", "", "Sand", false), receiver),
+        "catalog-browser" => CatalogSession(new(new("", "All"), null, "search", null), receiver),
         _ => throw new SnapshotDataException("The selected component is not allowed.")
     };
 
@@ -36,6 +39,7 @@ public static class EditorRegistry
         {
             "workpad" => WorkpadSession(SnapshotJson.ReadState<WorkpadDto>(snapshot.State), receiver),
             "note-card" => NoteCardSession(SnapshotJson.ReadState<NoteCardDto>(snapshot.State), receiver),
+            "catalog-browser" => CatalogSession(SnapshotJson.ReadState<CatalogBrowserDto>(snapshot.State), receiver),
             _ => throw new SnapshotDataException("The saved component is not allowed.")
         };
     }
@@ -62,6 +66,9 @@ public static class EditorRegistry
                     note.Body is null || note.Body.Length > 6000 ||
                     note.Theme is not ("Sand" or "Mint" or "Lilac"))
                     throw new SnapshotDataException("The saved note card values are invalid.");
+                break;
+            case "catalog-browser":
+                CatalogData.Validate(SnapshotJson.ReadState<CatalogBrowserDto>(state));
                 break;
         }
     }
@@ -90,5 +97,18 @@ public static class EditorRegistry
                 parameters[nameof(NoteCardForm.State)] = state;
             });
         return new("note-card", typeof(NoteCardForm), parameters, () => SnapshotJson.Capture(state));
+    }
+
+    private static EditorSession CatalogSession(CatalogBrowserDto initial, object receiver)
+    {
+        var state = initial;
+        var parameters = new Dictionary<string, object> { [nameof(CatalogBrowserForm.State)] = state };
+        parameters[nameof(CatalogBrowserForm.StateChanged)] = EventCallback.Factory.Create<CatalogBrowserDto>(
+            receiver, value =>
+            {
+                state = value;
+                parameters[nameof(CatalogBrowserForm.State)] = state;
+            });
+        return new("catalog-browser", typeof(CatalogBrowserForm), parameters, () => SnapshotJson.Capture(state));
     }
 }

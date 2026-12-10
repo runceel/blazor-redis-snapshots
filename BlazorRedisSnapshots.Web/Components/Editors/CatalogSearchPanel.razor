@@ -1,0 +1,75 @@
+@using BlazorRedisSnapshots.Web.Catalog
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<div data-child="catalog-search">
+    <p class="muted">Search a fixed fictional catalog, open a guide, and save either screen.</p>
+    <div class="field-grid">
+        <div>
+            <label for="catalog-keyword">Keyword</label>
+            <input id="catalog-keyword" maxlength="120" @bind:get="Draft.Keyword" @bind:set="SetKeyword" @bind:event="oninput" placeholder="Try reading" />
+        </div>
+        <div>
+            <label for="catalog-category">Category</label>
+            <select id="catalog-category" @bind:get="Draft.Category" @bind:set="SetCategory">
+                @foreach (var category in CatalogData.Categories)
+                {
+                    <option value="@category">@category</option>
+                }
+            </select>
+        </div>
+    </div>
+    <button class="primary catalog-search-button" @onclick="SearchRequested">Search catalog</button>
+    @if (Applied is null)
+    {
+        <p class="muted" role="status">No search yet. Choose conditions and search the catalog.</p>
+    }
+    else
+    {
+        <p class="muted" data-testid="catalog-applied">Results for "@Applied.Keyword" in @Applied.Category · @Results.Count guides</p>
+        @if (Draft != Applied)
+        {
+            <p class="catalog-draft-note">Conditions have changed. The results below still use the last executed search.</p>
+        }
+        @if (Results.Count == 0)
+        {
+            <p class="empty-state" role="status">No matching guides. Try different search conditions.</p>
+        }
+        @foreach (var item in Results)
+        {
+            <article class="catalog-result @(item.Id == SelectedItemId ? "selected" : "")" @key="item.Id" data-item-id="@item.Id">
+                <div>
+                    <h3>@item.Title</h3>
+                    <p>@item.Summary</p>
+                    <small>@item.Category · @item.Minutes min @(item.Id == SelectedItemId ? "· last selected" : "")</small>
+                </div>
+                <button class="secondary" @onclick="() => ItemSelected.InvokeAsync(item.Id)" aria-label="@($"View {item.Title}")">View details</button>
+            </article>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public CatalogCriteriaDto Draft { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<CatalogCriteriaDto> DraftChanged { get; set; }
+
+    [Parameter]
+    public CatalogCriteriaDto? Applied { get; set; }
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CatalogItem> Results { get; set; } = [];
+
+    [Parameter]
+    public string? SelectedItemId { get; set; }
+
+    [Parameter]
+    public EventCallback SearchRequested { get; set; }
+
+    [Parameter]
+    public EventCallback<string> ItemSelected { get; set; }
+
+    private Task SetKeyword(string value) => DraftChanged.InvokeAsync(Draft with { Keyword = value });
+    private Task SetCategory(string value) => DraftChanged.InvokeAsync(Draft with { Category = value });
+}

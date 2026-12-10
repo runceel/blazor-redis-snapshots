@@ -8,7 +8,7 @@ namespace BlazorRedisSnapshots.Tests;
 public sealed class RedisIntegrationTests
 {
     [TestMethod]
-    public async Task Store_RealRedis_RoundTripsBothTypesAndHandlesExpiryCorruptionAndCapacity()
+    public async Task Store_RealRedis_RoundTripsAllTypesAndHandlesExpiryCorruptionAndCapacity()
     {
         var connectionString = Environment.GetEnvironmentVariable("SNAPSHOT_TEST_REDIS");
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -66,6 +66,20 @@ public sealed class RedisIntegrationTests
             await Assert.ThrowsExactlyAsync<SnapshotDataException>(() => store.RestoreAsync(corrupt.Id));
             await Assert.ThrowsExactlyAsync<SnapshotDataException>(() => store.ListAsync());
             await store.DeleteAsync(corrupt.Id);
+
+            var search = new CatalogBrowserDto(new("journal", "Reading"), new("reading", "Reading"), "search", null);
+            var detail = search with { Stage = "detail", SelectedItemId = "reading-journal" };
+            foreach (var catalogState in new[] { search, detail })
+            {
+                var saved = await store.SaveAsync($"Catalog {catalogState.Stage}", "catalog-browser",
+                    SnapshotJson.Capture(catalogState));
+                ids.Add(saved.Id);
+                var restoredCatalog = await store.RestoreAsync(saved.Id);
+                Assert.IsNotNull(restoredCatalog);
+                Assert.AreEqual("catalog-browser", restoredCatalog.ComponentName);
+                Assert.AreEqual(catalogState, SnapshotJson.ReadState<CatalogBrowserDto>(restoredCatalog.State));
+                await store.DeleteAsync(saved.Id);
+            }
 
             var boundedIds = new List<Guid>();
             for (var i = 0; i <= RedisSnapshotStore.Capacity; i++)

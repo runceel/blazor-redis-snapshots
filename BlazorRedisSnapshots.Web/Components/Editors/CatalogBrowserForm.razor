@@ -1,0 +1,39 @@
+@using BlazorRedisSnapshots.Web.Catalog
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<section class="panel" data-component="catalog-browser">
+    <div class="panel-heading">
+        <h2>Small guides catalog</h2>
+        <span class="component-tag">catalog-browser</span>
+    </div>
+    @if (State.Stage == "search")
+    {
+        <CatalogSearchPanel Draft="State.Draft" DraftChanged="UpdateDraft"
+                            Applied="State.Applied" Results="Results" SelectedItemId="@State.SelectedItemId"
+                            SearchRequested="Search" ItemSelected="OpenDetail" />
+    }
+    else if (State.Stage == "detail")
+    {
+        <CatalogDetailPanel Item="CatalogData.RequireItem(State.SelectedItemId!)" BackRequested="BackToResults" />
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public CatalogBrowserDto State { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<CatalogBrowserDto> StateChanged { get; set; }
+
+    private IReadOnlyList<CatalogItem> Results =>
+        State.Applied is null ? [] : CatalogData.Search(State.Applied);
+
+    private Task UpdateDraft(CatalogCriteriaDto draft) => StateChanged.InvokeAsync(State with { Draft = draft });
+    private Task Search() => StateChanged.InvokeAsync(State with
+    {
+        Applied = State.Draft, Stage = "search", SelectedItemId = null
+    });
+    private Task OpenDetail(string id) =>
+        StateChanged.InvokeAsync(State with { Stage = "detail", SelectedItemId = id });
+    private Task BackToResults() => StateChanged.InvokeAsync(State with { Stage = "search" });
+}

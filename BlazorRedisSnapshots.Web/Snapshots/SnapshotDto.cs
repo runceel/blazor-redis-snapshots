@@ -11,6 +11,11 @@ public sealed record WorkpadDto(
 
 public sealed record NoteCardDto(string Heading, string Body, string Theme, bool IsPinned);
 
+public sealed record CatalogCriteriaDto(string Keyword, string Category);
+
+public sealed record CatalogBrowserDto(
+    CatalogCriteriaDto Draft, CatalogCriteriaDto? Applied, string Stage, string? SelectedItemId);
+
 public sealed record SnapshotDto(
     int SchemaVersion, Guid Id, string Name, DateTimeOffset SavedAt,
     DateTimeOffset ExpiresAt, string ComponentName, JsonElement State);
