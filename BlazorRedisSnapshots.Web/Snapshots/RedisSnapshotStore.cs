@@ -1,4 +1,5 @@
 using StackExchange.Redis;
+using System.Text.Json;
 
 namespace BlazorRedisSnapshots.Web.Snapshots;
 
@@ -41,10 +42,10 @@ public sealed class RedisSnapshotStore(IConnectionMultiplexer connection, TimePr
 
     private IDatabase Database => connection.GetDatabase();
 
-    public async Task<SnapshotDto> SaveAsync(string name, WorkpadDto state)
+    public async Task<SnapshotDto> SaveAsync(string name, string componentName, JsonElement state)
     {
         var now = timeProvider.GetUtcNow();
-        var snapshot = new SnapshotDto(1, Guid.NewGuid(), name.Trim(), now, now + Retention, state);
+        var snapshot = new SnapshotDto(1, Guid.NewGuid(), name.Trim(), now, now + Retention, componentName, state);
         var json = SnapshotJson.Serialize(snapshot);
         await Database.ScriptEvaluateAsync(SaveScript,
             [KeyPrefix + snapshot.Id.ToString("N"), IndexKey],

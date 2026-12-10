@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace BlazorRedisSnapshots.Web.Snapshots;
 
@@ -8,16 +9,38 @@ public sealed record WorkItemDto(Guid Id, string Text, bool IsDone);
 public sealed record WorkpadDto(
     string Title, string Notes, string Priority, DateOnly? DueDate, List<WorkItemDto> Items);
 
+public sealed record NoteCardDto(string Heading, string Body, string Theme, bool IsPinned);
+
 public sealed record SnapshotDto(
-    int Version, Guid Id, string Name, DateTimeOffset SavedAt,
-    DateTimeOffset ExpiresAt, WorkpadDto State);
+    int SchemaVersion, Guid Id, string Name, DateTimeOffset SavedAt,
+    DateTimeOffset ExpiresAt, string ComponentName, JsonElement State);
 
 public sealed class SnapshotDataException(string message, Exception? inner = null)
     : Exception(message, inner);
 
 public static class SnapshotJson
 {
-    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNameCaseInsensitive = false,
+        RespectRequiredConstructorParameters = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+    };
+
+    public static JsonElement Capture<T>(T dto) => JsonSerializer.SerializeToElement(dto, Options);
+
+    public static T ReadState<T>(JsonElement state) where T : class
+    {
+        try
+        {
+            return state.Deserialize<T>(Options)
+                ?? throw new SnapshotDataException("The saved editor state is empty.");
+        }
+        catch (JsonException ex)
+        {
+            throw new SnapshotDataException("The saved state does not match the component DTO.", ex);
+        }
+    }
 
     public static string Serialize(SnapshotDto snapshot)
     {
@@ -44,19 +67,12 @@ public static class SnapshotJson
 
     public static void Validate(SnapshotDto snapshot)
     {
-        if (snapshot.Version != 1 || snapshot.Id == Guid.Empty ||
+        if (snapshot.SchemaVersion != 1 || snapshot.Id == Guid.Empty ||
             string.IsNullOrWhiteSpace(snapshot.Name) || snapshot.Name.Length > 80 ||
-            snapshot.SavedAt == default || snapshot.ExpiresAt <= snapshot.SavedAt)
+            snapshot.SavedAt == default || snapshot.ExpiresAt <= snapshot.SavedAt ||
+            snapshot.State.ValueKind != JsonValueKind.Object)
             throw new SnapshotDataException("The snapshot metadata or version is invalid.");
 
-        var state = snapshot.State;
-        if (state is null || state.Title is null || state.Title.Length > 120 ||
-            state.Notes is null || state.Notes.Length > 4000 ||
-            state.Priority is not ("Normal" or "High" or "Low") ||
-            state.Items is null || state.Items.Count > 20 ||
-            state.Items.Any(item => item is null || item.Id == Guid.Empty ||
-                item.Text is null || item.Text.Length > 200) ||
-            state.Items.Select(item => item.Id).Distinct().Count() != state.Items.Count)
-            throw new SnapshotDataException("The saved editor values are invalid.");
+        EditorRegistry.ValidateState(snapshot.ComponentName, snapshot.State);
     }
 }

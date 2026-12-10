@@ -8,7 +8,7 @@ namespace BlazorRedisSnapshots.Tests;
 public sealed class RedisIntegrationTests
 {
     [TestMethod]
-    public async Task Store_RealRedis_RoundTripsListsExpiresAndRejectsCorruption()
+    public async Task Store_RealRedis_RoundTripsBothTypesAndHandlesExpiryCorruptionAndCapacity()
     {
         var connectionString = Environment.GetEnvironmentVariable("SNAPSHOT_TEST_REDIS");
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -23,19 +23,27 @@ public sealed class RedisIntegrationTests
         var ids = new List<Guid>();
         try
         {
-            var state = new WorkpadDto("Original", "Notes", "High", new(2026, 12, 20),
+            var workpad = new WorkpadDto("Original", "Notes", "High", new(2026, 12, 20),
                 [new(Guid.NewGuid(), "First", true), new(Guid.NewGuid(), "Second", false)]);
-            var first = await store.SaveAsync("First snapshot", state);
+            var state = SnapshotJson.Capture(workpad);
+            var note = new NoteCardDto("A note", "Its own state", "Mint", true);
+            var first = await store.SaveAsync("First snapshot", "workpad", state);
             ids.Add(first.Id);
-            var second = await store.SaveAsync("Second snapshot", state with { Title = "Second" });
+            var second = await store.SaveAsync("Second snapshot", "note-card", SnapshotJson.Capture(note));
             ids.Add(second.Id);
             var restored = await store.RestoreAsync(first.Id);
             Assert.IsNotNull(restored);
-            Assert.AreEqual("Original", restored.State.Title);
-            Assert.AreEqual("Notes", restored.State.Notes);
-            Assert.AreEqual("High", restored.State.Priority);
-            Assert.AreEqual(state.DueDate, restored.State.DueDate);
-            CollectionAssert.AreEqual(state.Items, restored.State.Items);
+            Assert.AreEqual("workpad", restored.ComponentName);
+            var restoredWorkpad = SnapshotJson.ReadState<WorkpadDto>(restored.State);
+            Assert.AreEqual("Original", restoredWorkpad.Title);
+            Assert.AreEqual("Notes", restoredWorkpad.Notes);
+            Assert.AreEqual("High", restoredWorkpad.Priority);
+            Assert.AreEqual(workpad.DueDate, restoredWorkpad.DueDate);
+            CollectionAssert.AreEqual(workpad.Items, restoredWorkpad.Items);
+            var restoredNote = await store.RestoreAsync(second.Id);
+            Assert.IsNotNull(restoredNote);
+            Assert.AreEqual("note-card", restoredNote.ComponentName);
+            Assert.AreEqual(note, SnapshotJson.ReadState<NoteCardDto>(restoredNote.State));
             Assert.HasCount(2, await store.ListAsync());
             var ttl = await database.KeyTimeToLiveAsync(RedisSnapshotStore.KeyPrefix + first.Id.ToString("N"));
             Assert.IsNotNull(ttl);
@@ -52,7 +60,7 @@ public sealed class RedisIntegrationTests
             Assert.IsEmpty(await store.ListAsync());
             Assert.IsNull(await database.SortedSetScoreAsync(RedisSnapshotStore.IndexKey, first.Id.ToString("N")));
 
-            var corrupt = await store.SaveAsync("Corrupt example", state);
+            var corrupt = await store.SaveAsync("Corrupt example", "workpad", state);
             ids.Add(corrupt.Id);
             await database.StringSetAsync(RedisSnapshotStore.KeyPrefix + corrupt.Id.ToString("N"), "{");
             await Assert.ThrowsExactlyAsync<SnapshotDataException>(() => store.RestoreAsync(corrupt.Id));
@@ -62,7 +70,7 @@ public sealed class RedisIntegrationTests
             var boundedIds = new List<Guid>();
             for (var i = 0; i <= RedisSnapshotStore.Capacity; i++)
             {
-                var saved = await store.SaveAsync($"Capacity example {i}", state);
+                var saved = await store.SaveAsync($"Capacity example {i}", "workpad", state);
                 ids.Add(saved.Id);
                 boundedIds.Add(saved.Id);
                 await Task.Delay(2);
@@ -81,10 +89,10 @@ public sealed class RedisIntegrationTests
             foreach (var id in ids)
                 await store.DeleteAsync(id);
         }
+    }
 
-        private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-        {
-            public override DateTimeOffset GetUtcNow() => now;
-        }
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 }

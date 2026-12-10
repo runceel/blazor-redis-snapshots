@@ -1,0 +1,47 @@
+@using BlazorRedisSnapshots.Web.Snapshots
+
+<section class="panel" data-component="workpad">
+    <div class="panel-heading">
+        <h2>Workpad checklist</h2>
+        <span class="component-tag">workpad</span>
+    </div>
+    <label for="title">Title</label>
+    <input id="title" maxlength="120" @bind="Model.Title" @bind:event="oninput" placeholder="A plan for the day" />
+    <div class="field-grid">
+        <div>
+            <label for="priority">Priority</label>
+            <select id="priority" @bind="Model.Priority">
+                <option>Low</option><option>Normal</option><option>High</option>
+            </select>
+        </div>
+        <div>
+            <label for="due">Due date</label>
+            <input id="due" type="date" @bind="Model.DueDate" />
+        </div>
+    </div>
+    <label for="notes">Notes</label>
+    <textarea id="notes" rows="5" maxlength="4000" @bind="Model.Notes" @bind:event="oninput" placeholder="Ideas worth keeping..."></textarea>
+    <div class="panel-heading checklist-heading">
+        <h2>Checklist <span class="count">@Model.Items.Count / 20</span></h2>
+        <button class="secondary" @onclick="AddItem" disabled="@(Model.Items.Count >= 20)">Add item</button>
+    </div>
+    @if (Model.Items.Count == 0)
+    {
+        <p class="muted">No items yet. Add a row to start your checklist.</p>
+    }
+    @foreach (var item in Model.Items)
+    {
+        <div class="checklist-row" @key="item.Id">
+            <input type="checkbox" aria-label="Mark item complete" @bind="item.IsDone" />
+            <input aria-label="Item text" maxlength="200" @bind="item.Text" @bind:event="oninput" />
+            <button class="secondary" aria-label="Remove item" @onclick="() => Model.Items.Remove(item)">Remove</button>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public WorkpadEditor Model { get; set; } = default!;
+
+    private void AddItem() => Model.Items.Add(new());
+}
