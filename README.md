@@ -127,6 +127,8 @@ DynamicComponent に型付き画面 DTO と EventCallback を Parameters で渡�
 
 共通ホストが所有する画面 DTO が唯一の source of truth です。型付き `[Parameter]` で値を渡し、子は record の `with` や新しい行リストを作り、`EventCallback<T>` で更新を親へ返します。親が保持する現在値と Parameters を同時に更新するので、子で編集した直後の capture も古い状態を参照しません。復元時は DTO の差し替えと `@key` により全ての子へ値が反映されます。子の初期化時だけに値をコピーする処理はありません。
 
+子のテキスト入力は標準の `change` 境界で DTO へ反映します。親 Parameter に直接結び付けた `oninput` 通知では、親子の再描画途中に旧値が input へ書き戻され、日本語 IME の未確定範囲が失われて文字が重複するためです。変換中はブラウザーが入力を保持し、フォーカス移動時に確定値を通知します。保存・検索ボタンを直接クリックした場合も、その前の change を処理して最新値を使います。
+
 Redis に component tree 自体を保存するのではなく、**画面識別子 + 親 DTO** から tree を再構成します。全て同じ Interactive Server render tree の親子なので、不要な CascadingValue・状態管理 framework・ユーザー別 mutable Singleton・ページ reload は導入していません。
 
 **コンポーネントや Circuit をシリアライズする実装ではありません。** `DynamicComponent.Instance` やサービス参照を保存せず、DTO の capture/apply だけを行います。Blazor 組み込みの Circuit 永続化や .NET 11 の API は使用していません。`App.razor` の `Routes` と `HeadOutlet` には、両方とも `new InteractiveServerRenderMode(prerender: false)` を指定しています。JavaScript 無効時の静的な編集画面は提供しません。
@@ -153,7 +155,7 @@ Redis に component tree 自体を保存するのではなく、**画面識別�
 Redis がなくても実行できる DTO・JSON envelope・allowlist のテスト:
 
 ```powershell
-dotnet test .\BlazorRedisSnapshots.Tests\BlazorRedisSnapshots.Tests.csproj --filter "TestCategory!=Redis"
+dotnet test .\BlazorRedisSnapshots.Tests\BlazorRedisSnapshots.Tests.csproj --filter "TestCategory!=Redis&TestCategory!=Browser"
 ```
 
 実 Redis のテストは、Aspire が起動した**このローカルデモ専用 Redis** の接続文字列を、一時的な環境変数で渡して実行します。実際の値をファイルに保存したりコミットしたりしないでください。TLS 接続の場合は開発証明書を信頼した環境を使ってください。
@@ -167,6 +169,8 @@ Remove-Item Env:SNAPSHOT_TEST_REDIS
 テストは論理 DB **15** を使用し、自身が作成したスナップショットを後処理で削除します。UI はデフォルトの DB を使います。DB 15 はこのテスト専用の空の DB とし、本番・共有 Redis に対して実行しないでください。同じ Redis を使うテストの同時実行も避けてください。接続文字列がない場合、このテストは「未実施（Inconclusive）」です。3 種類の DTO（カタログは検索と詳細の両段階）の実往復、一覧、削除、本文 TTL の実失効と古い索引の掃除、不正 JSON 拒否、最大件数、失効日時の再確認を検証します。
 
 ブラウザーの確認手順は上の「操作」のとおりです。検索を保存→別条件で実行→復元、詳細を保存→別項目・別条件へ移動→復元→一覧へ戻る、他の 2 種との交互復元を確認します。初回 HTTP HTML に編集内容が含まれず、接続後に対話操作できることも確認対象です。
+
+IME のブラウザー回帰テストは稼働中のローカルアプリに対して実行します。`SNAPSHOT_TEST_WEB` に実際の URL を指定し、`TestCategory=Browser` で実行してください。Microsoft.Playwright の Chromium をインストールするか、インストール済みの Edge を使う場合は `SNAPSHOT_TEST_BROWSER_CHANNEL=msedge` を指定します。テスト自身の別ブラウザーで `Input.imeSetComposition` を使い、未確定入力・変換・確定・追加入力・途中挿入・Backspace と、その直後の保存復元を検証します。文字列の fill だけではありませんが、Windows IME の候補ウィンドウや OS 固有のキーボード操作の実機確認を代替するものではありません。URL 未指定時は未実施です。
 
 ## Aspire の project-local skill
 

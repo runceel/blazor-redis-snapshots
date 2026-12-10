@@ -13,7 +13,7 @@
     {
         <div class="checklist-row" @key="item.Id">
             <input type="checkbox" aria-label="Mark item complete" @bind:get="item.IsDone" @bind:set="(bool value) => UpdateItem(item with { IsDone = value })" />
-            <input aria-label="Item text" maxlength="200" @bind:get="item.Text" @bind:set="(string value) => UpdateItem(item with { Text = value })" @bind:event="oninput" />
+            <input aria-label="Item text" maxlength="200" @bind:get="item.Text" @bind:set="(string value) => UpdateItem(item with { Text = value })" />
             <button class="secondary" aria-label="Remove item" @onclick="() => RemoveItem(item.Id)">Remove</button>
         </div>
     }

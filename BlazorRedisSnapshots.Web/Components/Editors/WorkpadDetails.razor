@@ -2,7 +2,7 @@
 
 <div data-child="workpad-details">
     <label for="title">Title</label>
-    <input id="title" maxlength="120" @bind:get="State.Title" @bind:set="SetTitle" @bind:event="oninput" placeholder="A plan for the day" />
+    <input id="title" maxlength="120" @bind:get="State.Title" @bind:set="SetTitle" placeholder="A plan for the day" />
     <div class="field-grid">
         <div>
             <label for="priority">Priority</label>
@@ -16,7 +16,7 @@
         </div>
     </div>
     <label for="notes">Notes</label>
-    <textarea id="notes" rows="5" maxlength="4000" @bind:get="State.Notes" @bind:set="SetNotes" @bind:event="oninput" placeholder="Ideas worth keeping..."></textarea>
+    <textarea id="notes" rows="5" maxlength="4000" @bind:get="State.Notes" @bind:set="SetNotes" placeholder="Ideas worth keeping..."></textarea>
 </div>
 
 @code {

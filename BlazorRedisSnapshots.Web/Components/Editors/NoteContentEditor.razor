@@ -2,9 +2,9 @@
 
 <div data-child="note-content">
     <label for="note-heading">Heading</label>
-    <input id="note-heading" maxlength="120" @bind:get="State.Heading" @bind:set="SetHeading" @bind:event="oninput" placeholder="An idea to remember" />
+    <input id="note-heading" maxlength="120" @bind:get="State.Heading" @bind:set="SetHeading" placeholder="An idea to remember" />
     <label for="note-body">Body</label>
-    <textarea id="note-body" rows="9" maxlength="6000" @bind:get="State.Body" @bind:set="SetBody" @bind:event="oninput" placeholder="Leave yourself a note..."></textarea>
+    <textarea id="note-body" rows="9" maxlength="6000" @bind:get="State.Body" @bind:set="SetBody" placeholder="Leave yourself a note..."></textarea>
 </div>
 
 @code {
