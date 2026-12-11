@@ -4,6 +4,16 @@
 
 **単一ユーザーのローカルデモ専用です。** 従業員データはすべて架空です。実際の人事 DB、認証、利用者別分離、給与・権限管理、永続バックアップはありません。Profile と Onboarding は編集用の下書きで、保存しても Directory の固定レコードは更新しません。実在する個人情報や秘密情報を入力しないでください。
 
+## Demo
+
+[![Snapshot demo: restore the saved employee profile inline](docs/assets/snapshot-demo.jpg)](https://github.com/runceel/blazor-redis-snapshots/releases/download/demo-v1/employee-snapshot-demo.mp4)
+
+Save a snapshot, change the page, then restore inline or navigate to the restored page. The video also shows restoring employee search and detail context.
+
+**[Watch the demo (MP4 · 1m 51s · 4.1 MiB)](https://github.com/runceel/blazor-redis-snapshots/releases/download/demo-v1/employee-snapshot-demo.mp4)** — Japanese captions, no audio. Click the thumbnail or link to open the video; playback or download behavior depends on your browser.
+
+The video is hosted as a [GitHub Release asset](https://github.com/runceel/blazor-redis-snapshots/releases/tag/demo-v1), not stored in Git history.
+
 ## 画面と 2 種類の復元
 
 | 通常ページ | URL | 保存する状態 |
